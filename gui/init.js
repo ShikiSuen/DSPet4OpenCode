@@ -1,0 +1,866 @@
+// DSPet — a whale-maid desktop pet addon for OpenCode Desktop.
+// Window half: launches the Rust engine (`dspet-core`) and renders the pet,
+// settings, dialogs, context menu and OpenCode activity integration.
+
+const plugin = require("@opencode/plugin");
+const ui = require("@opencode/ui");
+const catalog = require("./data/catalog.json");
+const { createSidecar } = require("./lib/sidecar");
+const { createAi } = require("./lib/ai");
+const { createOverlay } = require("./lib/overlay");
+const { createSettings } = require("./lib/settings");
+const { createDialogs } = require("./lib/dialogs");
+const { createMenu } = require("./lib/menu");
+
+const VERSION = "0.1.0";
+const REASONING_PREFIX_CHARS = 100;
+
+module.exports = plugin.defineWindow((ctx) => {
+    const I18n = ctx.GetService("I18n");
+    const App = ctx.GetService("App");
+    const System = ctx.GetService("System");
+    const Process = ctx.GetService("Process");
+    const Dialog = ctx.GetService("Dialog");
+    const Menu = ctx.GetService("Menu");
+    const Toast = ctx.GetService("Toast");
+    const Layout = ctx.GetService("Layout");
+    const Audio = ctx.GetService("Audio");
+    const Server = ctx.GetService("Server");
+    const Sessions = ctx.GetService("Sessions");
+    const Composer = ctx.GetService("Composer");
+    const Console = ctx.GetService("Console");
+    const Images = ctx.GetService("Images");
+    const Video = ctx.GetService("Video");
+
+    const changed = ctx.CreateSignal();
+    const uiChanged = ctx.CreateSignal();
+    const hoverChanged = ctx.CreateSignal();
+
+    const t = (key, args) => I18n.T(key, args);
+    const localeId = () => {
+        try {
+            return I18n.Locale().id || "en";
+        } catch {
+            return "en";
+        }
+    };
+    const localeTag = () => {
+        try {
+            return I18n.Locale().tag || localeId();
+        } catch {
+            return "en";
+        }
+    };
+    const dataDir = (() => {
+        try {
+            return App.PluginDataDir() || "";
+        } catch {
+            return "";
+        }
+    })();
+
+    let state = null;
+    let engineInfo = null;
+    let hoveredPet = null;
+    let lastSyncedName = null;
+    let lastSyncedPersona = null;
+    let activeSessionId = "";
+    let activeSessionTitle = "";
+    let reasoningKey = "";
+    let reasoningText = "";
+    let reasoningTruncated = false;
+    let lastWorkSig = "";
+    let lastSidecarStatus = "";
+    let sidecar = null;
+    let ai = null;
+    let overlay = null;
+    let settingsPage = null;
+    let dialogs = null;
+    let menu = null;
+    let localized = [];
+
+    const env = {
+        ctx,
+        ui,
+        I18n,
+        App,
+        System,
+        Process,
+        Dialog,
+        Menu,
+        Toast,
+        Layout,
+        Audio,
+        Server,
+        Sessions,
+        Composer,
+        Console,
+        catalog,
+        VERSION,
+        APP_VERSION: VERSION,
+        dataDir,
+        changed,
+        uiChanged,
+        hoverChanged,
+        editors: {
+            name: ctx.CreateEditor(""),
+            persona: ctx.CreateEditor(""),
+            chatInput: ctx.CreateEditor(""),
+            todoText: ctx.CreateEditor(""),
+            noteTitle: ctx.CreateEditor(""),
+            noteBody: ctx.CreateEditor(""),
+            noteCategory: ctx.CreateEditor(""),
+        },
+        lastViewport: { width: 0, height: 0 },
+        drag: null,
+        suppressClickUntil: 0,
+        t,
+        localeId,
+        hasMessage: (key) => {
+            try {
+                return I18n.Has(key);
+            } catch {
+                return false;
+            }
+        },
+        getState: () => state,
+        getHovered: () => hoveredPet,
+        setHovered: (id) => {
+            if (hoveredPet !== id) {
+                hoveredPet = id;
+                hoverChanged.Fire();
+            }
+        },
+        send: (command) => send(command),
+        action: (name, petId, value) => send({ type: "action", petId, action: name, value }),
+        applyConfig: (patch) => applyConfig(patch),
+        saveName: () => saveName(),
+        savePersona: (value) => savePersona(value),
+        openChat: () => openChat(),
+        openTodos: () => openTodos(),
+        openNotes: (noteId) => openNotes(noteId),
+        openContextMenu: (petId, x, y) => menu && menu.open(petId, x, y),
+        runMenuAction: (petId, id) => handleMenuAction(petId, id),
+        sidecarStatus: () => (sidecar ? sidecar.status() : "starting"),
+        sidecarDetail: () => (sidecar ? sidecar.detail() : ""),
+        sidecarProgram: () => (sidecar ? sidecar.program() : ""),
+        sidecarCandidates: () => (sidecar ? sidecar.candidates() : []),
+        engineVersion: () => (engineInfo && engineInfo.version ? engineInfo.version : "—"),
+        image: (file) => {
+            const id = Images.Load(file);
+            const imgState = Images.State(id);
+            return { id, status: (imgState && imgState.status) || "loading" };
+        },
+        openVideo: (file) => {
+            if (!Video) return null;
+            try {
+                return Video.Open(file, { playing: true, muted: true, loop: true });
+            } catch {
+                return null;
+            }
+        },
+        releaseVideo: (handle) => {
+            if (!Video || handle == null) return;
+            try {
+                Video.Release(handle);
+            } catch {}
+        },
+        videoStatus: (handle) => {
+            if (!Video || handle == null) return "missing";
+            try {
+                const videoState = Video.State(handle);
+                return (videoState && videoState.status) || "loading";
+            } catch {
+                return "failed";
+            }
+        },
+    };
+
+    function send(command) {
+        if (!sidecar) return false;
+        return sidecar.send(command) === true;
+    }
+
+    function sendViewportNow() {
+        const vp = env.lastViewport;
+        if (vp && vp.width >= 200 && vp.height >= 200) {
+            send({ type: "viewport", width: vp.width, height: vp.height });
+        }
+    }
+
+    function safeCall(fn, fallback) {
+        try {
+            const value = fn();
+            return value === undefined || value === null ? fallback : value;
+        } catch {
+            return fallback;
+        }
+    }
+
+    function applyConfig(patch) {
+        if (!state || !patch || typeof patch !== "object") return;
+        send({ type: "patch_config", patch });
+        if (patch.workSync === false) {
+            resetReasoning();
+            lastWorkSig = "";
+            send({ type: "work", status: "idle" });
+        }
+    }
+
+    function saveName() {
+        if (!state) return;
+        const name = env.editors.name.Text().trim();
+        if (!name) {
+            env.editors.name.SetText(state.config.name || "DSPet");
+            return;
+        }
+        applyConfig({ name });
+    }
+
+    function savePersona(value) {
+        if (!state) return;
+        if (typeof value === "string") {
+            env.editors.persona.SetText(value);
+            applyConfig({ persona: value });
+            return;
+        }
+        applyConfig({ persona: env.editors.persona.Text() });
+    }
+
+    // ------------------------------------------------------------------
+    // Dialogs & menu actions
+    // ------------------------------------------------------------------
+
+    function openChat() {
+        Dialog.Open("chat");
+        dialogs.focusChat();
+    }
+
+    function openTodos() {
+        Dialog.Open("todos");
+        dialogs.focusTodos();
+    }
+
+    function openNotes(noteId) {
+        Dialog.Open("notes");
+        if (typeof noteId === "string" && noteId) {
+            dialogs.selectNoteById(noteId);
+            return;
+        }
+        const current = state;
+        if (!current) return;
+        const notes = Array.isArray(current.notes) ? current.notes : [];
+        if (notes.length === 0) return;
+        const first = notes.find((n) => !n.archived) || notes[0];
+        dialogs.selectNoteById(first.id);
+    }
+
+    function handleMenuAction(petId, id) {
+        if (!state) return;
+        if (id === "chat") {
+            openChat();
+        } else if (id === "whisper") {
+            env.action("whisper", petId);
+        } else if (id === "random") {
+            env.action("random_action", petId);
+        } else if (id.startsWith("anim:")) {
+            env.action("play", petId, id.slice("anim:".length));
+        } else if (id === "todos") {
+            openTodos();
+        } else if (id === "notes") {
+            openNotes();
+        } else if (id === "sleep") {
+            env.action("sleep", petId);
+        } else if (id === "wake") {
+            env.action("wake", petId);
+        } else if (id === "home") {
+            env.action("reset_position", petId);
+        } else if (id === "hide") {
+            env.action("hide", petId);
+            const name = (state.config && state.config.name) || "DSPet";
+            Toast.Show({
+                title: t("toast.hidden.title", { name }),
+                description: t("toast.hidden.body", { name }),
+                duration: 10,
+                icon: "outline-eye-slash",
+                actions: [
+                    {
+                        label: t("toast.hidden.action"),
+                        variant: "primary",
+                        run: () => env.action("show"),
+                    },
+                ],
+            });
+        } else if (id === "settings") {
+            Layout.OpenSettings("dspet");
+        }
+    }
+
+    function handleEffect(name, data) {
+        if (name === "open_chat") {
+            openChat();
+            return;
+        }
+        if (name === "sound") {
+            const kind = data && data.kind;
+            if (kind === "click" && state && state.config && state.config.sound) {
+                task.spawn(async () => {
+                    try {
+                        await Audio.PlayFileAsync("assets/sound/click-duck.wav", { volume: 0.35 });
+                    } catch (err) {
+                        Console.Warn("DSPet click sound failed", String(err));
+                    }
+                });
+            }
+        }
+    }
+
+    function handleAiRequest(message) {
+        const id = message.id;
+        task.spawn(async () => {
+            let result = { ok: false, text: null, error: "AI is not available" };
+            try {
+                result = await ai.ask(message);
+            } catch (err) {
+                result = { ok: false, text: null, error: String((err && err.message) || err) };
+            }
+            send({
+                type: "ai_result",
+                id,
+                ok: result && result.ok === true,
+                text: result && result.ok ? result.text : null,
+                error: result && !result.ok ? result.error || "AI request failed" : null,
+            });
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Engine messages
+    // ------------------------------------------------------------------
+
+    function handleSnapshot(snapshot) {
+        const prev = state;
+        state = snapshot;
+        if (!snapshot || !snapshot.config) return;
+        const cfg = snapshot.config;
+        if (lastSyncedName !== cfg.name && !env.editors.name.Focused()) {
+            env.editors.name.SetText(cfg.name || "");
+            lastSyncedName = cfg.name;
+        }
+        if (lastSyncedPersona !== cfg.persona && !env.editors.persona.Focused()) {
+            env.editors.persona.SetText(cfg.persona || "");
+            lastSyncedPersona = cfg.persona;
+        }
+        if (dialogs) dialogs.onSnapshot(snapshot, prev);
+        if (!prev || (prev.config && prev.config.workSync !== cfg.workSync)) {
+            lastWorkSig = "";
+            if (!cfg.workSync) resetReasoning();
+            syncWorkStatus(true);
+        }
+        changed.Fire();
+    }
+
+    function handleEngineMessage(message) {
+        if (!message || typeof message !== "object") return;
+        switch (message.type) {
+            case "ready":
+                engineInfo = message;
+                // The overlay may have measured the window before the engine's stdin
+                // was ready; make sure the real viewport reaches the fresh engine.
+                sendViewportNow();
+                uiChanged.Fire();
+                break;
+            case "snapshot":
+                handleSnapshot(message.snapshot);
+                break;
+            case "ai_request":
+                handleAiRequest(message);
+                break;
+            case "effect":
+                handleEffect(message.name, message.data);
+                break;
+            case "error":
+                Console.Warn("DSPet engine error:", message.message || "unknown error");
+                break;
+            case "pong":
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // OpenCode activity → pet work status
+    // ------------------------------------------------------------------
+
+    function workSyncOn() {
+        return !!(state && state.config && state.config.workSync);
+    }
+
+    function resetReasoning() {
+        reasoningKey = "";
+        reasoningText = "";
+        reasoningTruncated = false;
+    }
+
+    function reasoningEventKey(data) {
+        return String(data.assistantMessageID || "") + ":" + String(data.ordinal ?? 0);
+    }
+
+    function appendReasoningDelta(key, delta) {
+        if (key !== reasoningKey) {
+            reasoningKey = key;
+            reasoningText = "";
+            reasoningTruncated = false;
+        }
+        if (reasoningTruncated || typeof delta !== "string" || delta === "") return;
+        const merged = (reasoningText + delta).replace(/\s+/g, " ").trimStart();
+        const chars = Array.from(merged);
+        if (chars.length > REASONING_PREFIX_CHARS) {
+            const trimmed = Array.from(merged.trimEnd());
+            if (trimmed.length > REASONING_PREFIX_CHARS) {
+                reasoningText = trimmed.slice(0, REASONING_PREFIX_CHARS).join("");
+                reasoningTruncated = true;
+                return;
+            }
+        }
+        reasoningText = merged;
+    }
+
+    function reasoningPrefix() {
+        const clean = reasoningText.replace(/\s+/g, " ").trim();
+        if (!clean) return "";
+        return reasoningTruncated ? clean + "…" : clean;
+    }
+
+    function sendWork(status, detail, force) {
+        if (!state || !workSyncOn()) return;
+        const title = activeSessionTitle || "";
+        const reasoning = status === "thinking" ? reasoningPrefix() : "";
+        const sig = [status, detail || "", activeSessionId, title, state.lang || "", reasoning].join("|");
+        if (!force && sig === lastWorkSig) return;
+        lastWorkSig = sig;
+        send({
+            type: "work",
+            status,
+            detail: detail || undefined,
+            reasoning: reasoning || undefined,
+            sessionId: activeSessionId || undefined,
+            title: title || undefined,
+        });
+    }
+
+    function routedSession() {
+        try {
+            return Sessions.Routed();
+        } catch {
+            return null;
+        }
+    }
+
+    function syncWorkStatus(force) {
+        if (!state || !workSyncOn()) return;
+        const session = routedSession();
+        if (session) {
+            activeSessionId = session.id || activeSessionId;
+            activeSessionTitle = session.title || "";
+        }
+        if (session && session.busy) {
+            const status = session.status === "waiting-permission" || session.status === "waiting-question" ? "waiting" : "thinking";
+            sendWork(status, null, force);
+        } else {
+            sendWork("idle", null, force);
+        }
+    }
+
+    function trackRouted(session) {
+        const nextId = session && typeof session.id === "string" ? session.id : "";
+        const nextTitle = session && typeof session.title === "string" ? session.title : "";
+        const changedSession = nextId !== activeSessionId;
+        activeSessionId = nextId;
+        activeSessionTitle = nextTitle;
+        if (changedSession) {
+            resetReasoning();
+            lastWorkSig = "";
+            syncWorkStatus(true);
+        }
+    }
+
+    function eventSessionId(data) {
+        if (!data || typeof data !== "object") return "";
+        if (typeof data.sessionID === "string") return data.sessionID;
+        if (data.form && typeof data.form === "object" && typeof data.form.sessionID === "string") return data.form.sessionID;
+        return "";
+    }
+
+    function onSessionEvent(event) {
+        if (!event || typeof event !== "object") return;
+        const data = event.data && typeof event.data === "object" ? event.data : {};
+        const sid = eventSessionId(data);
+        if (!sid || !activeSessionId || sid !== activeSessionId) return;
+        if (!state || !workSyncOn()) return;
+        switch (event.type) {
+            case "session.execution.started":
+                resetReasoning();
+                sendWork("thinking");
+                break;
+            case "session.reasoning.started":
+                resetReasoning();
+                reasoningKey = reasoningEventKey(data);
+                sendWork("thinking");
+                break;
+            case "session.reasoning.delta":
+                appendReasoningDelta(reasoningEventKey(data), data.delta);
+                sendWork("thinking");
+                break;
+            case "session.reasoning.ended":
+                if (reasoningEventKey(data) === reasoningKey) {
+                    resetReasoning();
+                    sendWork("thinking");
+                }
+                break;
+            case "session.tool.called":
+                resetReasoning();
+                sendWork("working");
+                break;
+            case "session.tool.success":
+                resetReasoning();
+                sendWork("organizing");
+                break;
+            case "session.tool.failed":
+                resetReasoning();
+                sendWork("working");
+                break;
+            case "session.execution.succeeded":
+                resetReasoning();
+                sendWork("success");
+                break;
+            case "session.execution.failed":
+                resetReasoning();
+                sendWork("error");
+                break;
+            case "session.execution.interrupted":
+                resetReasoning();
+                sendWork("idle");
+                break;
+            default:
+                break;
+        }
+    }
+
+    function onPermissionEvent(event) {
+        if (!event) return;
+        const data = event.data && typeof event.data === "object" ? event.data : {};
+        const sid = eventSessionId(data);
+        if (!sid || sid !== activeSessionId) return;
+        if (event.type === "permission.asked") {
+            resetReasoning();
+            sendWork("waiting");
+        }
+    }
+
+    function onFormEvent(event) {
+        if (!event) return;
+        const data = event.data && typeof event.data === "object" ? event.data : {};
+        const sid = eventSessionId(data);
+        if (!sid || sid !== activeSessionId) return;
+        if (event.type === "form.created") {
+            resetReasoning();
+            sendWork("waiting");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Registration
+    // ------------------------------------------------------------------
+
+    function registerLocalized() {
+        for (const handle of localized) {
+            try {
+                handle.Withdraw();
+            } catch {}
+        }
+        localized = [];
+        const add = (contribution) => localized.push(contribution);
+
+        add(
+            ctx.AddCommand({
+                id: "toggle",
+                title: t("commands.toggle.title"),
+                description: t("commands.toggle.description"),
+                keywords: "dspet pet whale maid hide show toggle 寵物 鲸鱼娘 鯨魚娘",
+                bind: "mod+alt+p",
+                slash: { name: "pet" },
+                run: () => {
+                    if (!state) return false;
+                    return send({ type: "action", action: "toggle_visible" });
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "chat",
+                title: t("commands.chat.title"),
+                description: t("commands.chat.description"),
+                keywords: "dspet pet chat talk whale maid 聊天",
+                slash: { name: "pet-chat" },
+                run: () => {
+                    openChat();
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "whisper",
+                title: t("commands.whisper.title"),
+                description: t("commands.whisper.description"),
+                keywords: "dspet pet whisper say mutter 碎碎念",
+                slash: { name: "pet-whisper" },
+                run: () => {
+                    env.action("whisper");
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "todos",
+                title: t("commands.todos.title"),
+                description: t("commands.todos.description"),
+                keywords: "dspet pet todo todos checklist remind 待辦 待办",
+                slash: { name: "pet-todo", arguments: true },
+                run: (input) => {
+                    const text = typeof input === "string" ? input.trim() : "";
+                    if (text) send({ type: "todo_add", text });
+                    openTodos();
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "notes",
+                title: t("commands.notes.title"),
+                description: t("commands.notes.description"),
+                keywords: "dspet pet note notes markdown memo 筆記 笔记",
+                slash: { name: "pet-note", arguments: true },
+                run: (input) => {
+                    const text = typeof input === "string" ? input.trim() : "";
+                    if (text) {
+                        const firstLine = text.split(/\r?\n/)[0].trim().slice(0, 80);
+                        send({ type: "note_create", title: firstLine, body: text });
+                    }
+                    openNotes();
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "sleep",
+                title: t("commands.sleep.title"),
+                description: t("commands.sleep.description"),
+                keywords: "dspet pet sleep wake nap 睡覺 睡觉",
+                slash: { name: "pet-sleep" },
+                run: () => {
+                    env.action("toggle_sleep");
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "action",
+                title: t("commands.action.title"),
+                description: t("commands.action.description"),
+                keywords: "dspet pet action animation random play 動作 动作",
+                slash: { name: "pet-action" },
+                run: () => {
+                    env.action("random_action");
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "home",
+                title: t("commands.home.title"),
+                description: t("commands.home.description"),
+                keywords: "dspet pet home corner position reset 回到角落",
+                run: () => {
+                    env.action("reset_position");
+                },
+            })
+        );
+        add(
+            ctx.AddCommand({
+                id: "settings",
+                title: t("commands.settings.title"),
+                description: t("commands.settings.description"),
+                keywords: "dspet pet settings preferences options 設定 设置",
+                run: () => {
+                    Layout.OpenSettings("dspet");
+                },
+            })
+        );
+
+        const entries = [
+            { id: "dspet-engine", title: t("settings.engine.title"), keywords: "engine rust sidecar process offline retry" },
+            { id: "dspet-visible", title: t("settings.visible.title"), keywords: "show hide summon visible" },
+            { id: "dspet-name", title: t("settings.name.title"), keywords: "name rename pet" },
+            { id: "dspet-size", title: t("settings.size.title"), keywords: "size scale width big small" },
+            { id: "dspet-corner", title: t("settings.corner.title"), keywords: "corner position home" },
+            { id: "dspet-companions", title: t("settings.companions.title"), keywords: "companions clones extra pets" },
+            { id: "dspet-work-sync", title: t("settings.workSync.title"), keywords: "work status opencode activity sync" },
+            { id: "dspet-ai-chat", title: t("settings.aiChat.title"), keywords: "ai chat model opencode" },
+            { id: "dspet-ai-whisper", title: t("settings.aiWhisper.title"), keywords: "ai whisper chatter tokens" },
+            { id: "dspet-reminders-enabled", title: t("settings.remindersEnabled.title"), keywords: "todo reminders due" },
+            { id: "dspet-dataDir", title: t("settings.dataDir.title"), keywords: "data folder json config notes todos" },
+        ];
+        add(
+            ctx.AddSettingsPage({
+                id: "dspet",
+                title: t("title"),
+                description: t("settings.description"),
+                icon: "dspet:logo",
+                entries,
+                render: (view, props) => {
+                    if (!settingsPage) return null;
+                    return settingsPage.render(view, props);
+                },
+            })
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Build helpers & wire modules
+    // ------------------------------------------------------------------
+
+    overlay = createOverlay(env);
+    settingsPage = createSettings(env);
+    dialogs = createDialogs(env);
+    menu = createMenu(env);
+    ai = createAi({ Server, Sessions, Composer, Console });
+
+    function buildHello() {
+        const now = Date.now();
+        return {
+            type: "hello",
+            now,
+            locale: localeTag(),
+            hour: new Date(now).getHours(),
+            tzOffsetMin: -new Date(now).getTimezoneOffset(),
+            window: {
+                width: env.lastViewport.width || 0,
+                height: env.lastViewport.height || 0,
+                scale: 1,
+            },
+            reducedMotion: safeCall(() => App.ReducedMotion(), false) === true,
+            options: ctx.options && typeof ctx.options === "object" ? ctx.options : {},
+        };
+    }
+
+    sidecar = createSidecar({
+        Process,
+        Console,
+        dataDir,
+        platform: safeCall(() => App.Platform, ""),
+        binaryOption: ctx.options && typeof ctx.options.binary === "string" ? ctx.options.binary : undefined,
+        buildHello,
+        onMessage: handleEngineMessage,
+        onStatus: (status, detail) => {
+            const previous = lastSidecarStatus;
+            lastSidecarStatus = status;
+            uiChanged.Fire();
+            if (status !== previous && (status === "missing" || status === "offline")) {
+                const description =
+                    status === "missing"
+                        ? t("engine.failed.missing")
+                        : t("engine.failed.offline", { detail: detail || "" });
+                Toast.Show({
+                    title: t("engine.failed.title"),
+                    description,
+                    variant: "error",
+                    duration: 12,
+                    icon: "warning",
+                });
+            }
+        },
+    });
+    env.sidecar = sidecar;
+
+    // Slot, titlebar, dialogs and localized contributions.
+    ctx.AddSlot({
+        id: "pet",
+        at: "window.overlay",
+        order: 50,
+        render: (view, props) => overlay.render(view, props),
+    });
+    ctx.AddTitlebarItem({
+        id: "pet",
+        alwaysInTitlebar: true,
+        show: () => {
+            const cfg = state && state.config;
+            const visible = !!(cfg && cfg.visible);
+            const label = visible && cfg ? cfg.name || "DSPet" : t("title");
+            return {
+                label,
+                title: t("titlebar.tooltip"),
+                icon: "dspet:logo",
+                pressed: visible,
+            };
+        },
+        run: () => {
+            send({ type: "action", action: "toggle_visible" });
+        },
+    });
+    ctx.AddDialog({
+        id: "chat",
+        size: "large",
+        hideScrollbar: true,
+        render: (view) => dialogs.renderChat(view),
+    });
+    ctx.AddDialog({
+        id: "todos",
+        size: "large",
+        hideScrollbar: true,
+        render: (view) => dialogs.renderTodos(view),
+    });
+    ctx.AddDialog({
+        id: "notes",
+        size: "x-large",
+        hideScrollbar: true,
+        render: (view) => dialogs.renderNotes(view),
+        onDismiss: () => {
+            if (dialogs) dialogs.onNotesDismiss();
+        },
+    });
+    registerLocalized();
+
+    // Host events.
+    I18n.Changed.Connect(() => {
+        send({ type: "set_locale", locale: localeTag(), hour: new Date().getHours(), tzOffsetMin: -new Date().getTimezoneOffset() });
+        registerLocalized();
+        changed.Fire();
+        uiChanged.Fire();
+    });
+    App.VisibilityChanged.Connect((visible) => {
+        send({ type: "visibility", visible: visible === true, focused: visible === true ? undefined : false });
+    });
+    App.ReducedMotionChanged.Connect((reduced) => {
+        send({ type: "patch_config", patch: { reducedMotion: reduced === true } });
+    });
+
+    Sessions.RoutedChanged.Connect((session) => trackRouted(session));
+    trackRouted(routedSession());
+
+    Server.OnEvent("session.execution.", { allServers: true }).Connect(onSessionEvent);
+    Server.OnEvent("session.tool.", { allServers: true }).Connect(onSessionEvent);
+    Server.OnEvent("session.reasoning.", { allServers: true }).Connect(onSessionEvent);
+    Server.OnEvent("permission.", { allServers: true }).Connect(onPermissionEvent);
+    Server.OnEvent("form.", { allServers: true }).Connect(onFormEvent);
+
+    ctx.Disposing.Connect(() => {
+        try {
+            if (sidecar) sidecar.stop();
+        } catch {}
+    });
+
+    // Go.
+    sidecar.start();
+});

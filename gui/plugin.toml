@@ -1,0 +1,9 @@
+#:schema ../docs/plugin.schema.json
+id = "dspet"
+name = "DSPet"
+version = "0.1.0"
+contract = "1.22"
+description = "A whale-maid desktop pet for OpenCode Desktop with drag/throw physics, 115 animated clips, work-status sync, chat, to-dos and notes, powered by a Rust engine."
+license = "MIT"
+authors = ["DSPet contributors"]
+capabilities = ["process", "server-write"]

@@ -1,0 +1,17 @@
+# Rust build output (can grow large; never commit)
+/target/
+**/target/
+
+# macOS / editors
+.DS_Store
+**/.DS_Store
+*.swp
+*~
+.idea/
+.vscode/
+
+# Node and packaging scratch
+node_modules/
+dist/
+*.tmp
+.dspet-data/
