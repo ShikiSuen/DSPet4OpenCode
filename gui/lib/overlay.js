@@ -630,8 +630,9 @@ function createOverlay(env) {
             const last = viewport();
             if (last.width !== width || last.height !== height) {
                 env.lastViewport = { width, height };
-                const next = { width, height };
-                task.defer(() => env.send({ type: "viewport", width: next.width, height: next.height }));
+                // Send synchronously: an auxiliary desktop window renders outside the
+                // main window's task queue, where task.defer callbacks do not run.
+                env.send({ type: "viewport", width, height });
             }
         }
         const state = env.getState();
