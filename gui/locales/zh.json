@@ -164,6 +164,8 @@
   "settings.section.general": "常规",
   "settings.visible.title": "显示宠物",
   "settings.visible.description": "在这个窗口隐藏或召唤宠物。",
+  "settings.desktopPet.title": "独立桌面宠物窗口",
+  "settings.desktopPet.description": "改在桌面上显示单一透明置顶宠物，不再显示于 OpenCode 窗口内。",
   "settings.name.title": "宠物名字",
   "settings.name.description": "用于聊天、菜单与 AI 人设。",
   "settings.name.placeholder": "名字",

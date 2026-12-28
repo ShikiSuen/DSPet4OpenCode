@@ -151,6 +151,7 @@ function createSettings(env) {
 
         const general = ui.settingsList({ key: "dspet-list-general", title: t("settings.section.general") }, [
             switchRow("dspet-visible", "settings.visible.title", "settings.visible.description", "visible"),
+            switchRow("dspet-desktop-pet", "settings.desktopPet.title", "settings.desktopPet.description", "desktopPet"),
             ui.settingsRow(
                 { id: "dspet-name", title: t("settings.name.title"), description: t("settings.name.description") },
                 ui.row({ key: "dspet-name-controls", gap: 8, align: "center" }, [

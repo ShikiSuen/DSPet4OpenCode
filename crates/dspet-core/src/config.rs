@@ -39,6 +39,8 @@ impl Corner {
 pub struct Config {
     /// Show the pet in the OpenCode window.
     pub visible: bool,
+    /// Show the pet in its own transparent always-on-top desktop window.
+    pub desktop_pet: bool,
     /// Display name used in the UI and by the AI persona.
     pub name: String,
     /// Custom persona prompt. Empty means the localized default.
@@ -118,6 +120,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             visible: true,
+            desktop_pet: false,
             name: "小鯨".to_owned(),
             persona: String::new(),
             size: 300.0,

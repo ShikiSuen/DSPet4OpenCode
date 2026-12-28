@@ -164,6 +164,8 @@
   "settings.section.general": "General",
   "settings.visible.title": "Show pet",
   "settings.visible.description": "Hide or summon the pet in this window.",
+  "settings.desktopPet.title": "Desktop pet window",
+  "settings.desktopPet.description": "Show a single transparent always-on-top pet on the desktop instead of inside the OpenCode window.",
   "settings.name.title": "Pet name",
   "settings.name.description": "Used in chat, menus and the AI persona.",
   "settings.name.placeholder": "Name",

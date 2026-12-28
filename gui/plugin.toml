@@ -6,4 +6,8 @@ contract = "1.22"
 description = "A whale-maid desktop pet for OpenCode Desktop with drag/throw physics, 115 animated clips, work-status sync, chat, to-dos and notes, powered by a Rust engine."
 license = "MIT"
 authors = ["DSPet contributors"]
-capabilities = ["process", "server-write"]
+capabilities = ["process", "server-write", "windows"]
+
+[[stores]]
+name = "desktopLeader"
+scope = "global"

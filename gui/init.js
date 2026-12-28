@@ -33,6 +33,8 @@ module.exports = plugin.defineWindow((ctx) => {
     const Console = ctx.GetService("Console");
     const Images = ctx.GetService("Images");
     const Video = ctx.GetService("Video");
+    const Store = ctx.GetService("Store");
+    const Windows = ctx.GetService("Windows");
 
     const changed = ctx.CreateSignal();
     const uiChanged = ctx.CreateSignal();
@@ -78,6 +80,14 @@ module.exports = plugin.defineWindow((ctx) => {
     let dialogs = null;
     let menu = null;
     let localized = [];
+    const DESKTOP_WINDOW_ID = "desktop-pet";
+    const desktopWindowSize = { width: 460, height: 620 };
+    const thisWindowId = safeCall(() => System.RandomId(), "") || String(Date.now()) + ":" + Math.random();
+    let desktopWindowRegistered = false;
+    let desktopWindowOpen = false;
+    let desktopLeader = false;
+    let desktopLeaderTimer = null;
+    let leaderStore = null;
 
     const env = {
         ctx,
@@ -188,6 +198,114 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         },
     };
+
+    function desktopSupported() {
+        return !!(Windows && desktopWindowRegistered);
+    }
+
+    function desktopRequested() {
+        return !!(state && state.config && state.config.desktopPet && desktopSupported());
+    }
+
+    function desktopWindowActive() {
+        return desktopRequested();
+    }
+
+    function primaryDisplay() {
+        if (!Windows || typeof Windows.Displays !== "function") return null;
+        try {
+            const displays = Windows.Displays() || [];
+            return displays.find((d) => d && d.primary) || displays[0] || null;
+        } catch {
+            return null;
+        }
+    }
+
+    function syncDesktopWindow() {
+        if (!desktopSupported()) return;
+        const shouldOpen = desktopRequested() && desktopLeader;
+        if (shouldOpen && !desktopWindowOpen) {
+            const display = primaryDisplay();
+            const width = desktopWindowSize.width;
+            const height = desktopWindowSize.height;
+            const opts = { width, height, alwaysOnTop: true, clickThrough: false };
+            if (display) {
+                opts.x = Math.round(display.workX + display.workWidth - width - 24);
+                opts.y = Math.round(display.workY + 24);
+            }
+            try {
+                Windows.Open(DESKTOP_WINDOW_ID, opts);
+                desktopWindowOpen = true;
+            } catch (err) {
+                Console.Warn("DSPet desktop window open failed:", String(err));
+            }
+        } else if (!shouldOpen && desktopWindowOpen) {
+            try {
+                Windows.Close(DESKTOP_WINDOW_ID);
+            } catch {}
+            desktopWindowOpen = false;
+        }
+    }
+
+    function readDesktopLeader() {
+        if (!leaderStore) return null;
+        try {
+            return leaderStore.Get();
+        } catch {
+            return null;
+        }
+    }
+
+    function updateDesktopLeader() {
+        if (!leaderStore) {
+            desktopLeader = true;
+            syncDesktopWindow();
+            return;
+        }
+        const now = Date.now();
+        const current = readDesktopLeader();
+        const stale = !current || !current.id || now - Number(current.ts || 0) > 3500;
+        if (current && current.id === thisWindowId) {
+            try {
+                leaderStore.Set({ id: thisWindowId, ts: now });
+            } catch {}
+            desktopLeader = true;
+        } else if (stale) {
+            try {
+                leaderStore.Set({ id: thisWindowId, ts: now });
+            } catch {}
+            desktopLeader = true;
+        } else {
+            desktopLeader = false;
+        }
+        syncDesktopWindow();
+    }
+
+    function scheduleDesktopLeaderHeartbeat() {
+        if (!desktopSupported()) return;
+        try {
+            leaderStore = Store.Memory("desktopLeader", { id: "", ts: 0 });
+            leaderStore.Changed.Connect((value) => {
+                const next = !!(value && value.id === thisWindowId);
+                if (next !== desktopLeader) {
+                    desktopLeader = next;
+                    syncDesktopWindow();
+                }
+            });
+        } catch (err) {
+            leaderStore = null;
+            desktopLeader = true;
+        }
+        updateDesktopLeader();
+        const loop = () => {
+            updateDesktopLeader();
+            desktopLeaderTimer = task.delay(1.0, () => {
+                if (!desktopLeaderTimer) return;
+                loop();
+            });
+        };
+        desktopLeaderTimer = task.delay(1.0, loop);
+    }
 
     function useMovVideo() {
         if (platformId !== "macos") return false;
@@ -382,6 +500,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 syncAllSessions(true);
             }
         }
+        syncDesktopWindow();
         changed.Fire();
     }
 
@@ -1011,11 +1130,38 @@ module.exports = plugin.defineWindow((ctx) => {
     env.sidecar = sidecar;
 
     // Slot, titlebar, dialogs and localized contributions.
+    if (Windows) {
+        try {
+            ctx.AddWindow({
+                id: DESKTOP_WINDOW_ID,
+                title: "DSPet",
+                width: desktopWindowSize.width,
+                height: desktopWindowSize.height,
+                minWidth: 180,
+                minHeight: 180,
+                resizable: false,
+                alwaysOnTop: true,
+                frameless: true,
+                transparent: true,
+                clickThrough: false,
+                render: (view, props) => overlay.render(view, props),
+                onClose: () => {
+                    desktopWindowOpen = false;
+                },
+            });
+            desktopWindowRegistered = true;
+        } catch (err) {
+            Console.Warn("DSPet desktop window registration failed:", String(err));
+        }
+    }
     ctx.AddSlot({
         id: "pet",
         at: "window.overlay",
         order: 50,
-        render: (view, props) => overlay.render(view, props),
+        render: (view, props) => {
+            if (desktopWindowActive()) return null;
+            return overlay.render(view, props);
+        },
     });
     ctx.AddTitlebarItem({
         id: "pet",
@@ -1104,11 +1250,28 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("form.", { allServers: true }).Connect(onFormEvent);
 
     ctx.Disposing.Connect(() => {
+        if (desktopLeaderTimer) {
+            try {
+                task.cancel(desktopLeaderTimer);
+            } catch {}
+            desktopLeaderTimer = null;
+        }
+        if (leaderStore) {
+            try {
+                const current = leaderStore.Get();
+                if (current && current.id === thisWindowId) leaderStore.Set({ id: "", ts: 0 });
+            } catch {}
+        }
+        try {
+            if (desktopWindowOpen && Windows) Windows.Close(DESKTOP_WINDOW_ID);
+        } catch {}
+        desktopWindowOpen = false;
         try {
             if (sidecar) sidecar.stop();
         } catch {}
     });
 
     // Go.
+    scheduleDesktopLeaderHeartbeat();
     sidecar.start();
 });
