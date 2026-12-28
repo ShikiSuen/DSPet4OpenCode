@@ -396,36 +396,6 @@ function createOverlay(env) {
         }
     }
 
-    function petShadowNode(pet, width, height) {
-        if (desktopMode() || width <= 0 || height <= 0) return null;
-        const x = clamp(pet.x, 0, Math.max(0, width - pet.w));
-        const y = clamp(pet.y, 0, Math.max(0, height - pet.h));
-        return ui.canvas({
-            key: "dspet-pet-shadow-" + pet.id,
-            pin: { left: x + pet.w * 0.18, top: y + pet.h * 0.8 },
-            w: pet.w * 0.64,
-            h: pet.h * 0.16,
-            viewBox: [100, 100],
-            shapes: [
-                {
-                    kind: "circle",
-                    center: [50, 50],
-                    radius: 50,
-                    gradient: {
-                        kind: "radial",
-                        center: [50, 50],
-                        radius: 50,
-                        stops: [
-                            { offset: 0, color: "#00000059" },
-                            { offset: 0.55, color: "#00000033" },
-                            { offset: 1, color: "#00000000" },
-                        ],
-                    },
-                },
-            ],
-        });
-    }
-
     function petNode(view, pet, width, height) {
         const x = width > 0 ? clamp(pet.x, 0, Math.max(0, width - pet.w)) : pet.x;
         const y = height > 0 ? clamp(pet.y, 0, Math.max(0, height - pet.h)) : pet.y;
@@ -480,6 +450,7 @@ function createOverlay(env) {
                                   w: pet.w,
                                   h: pet.h,
                                   fit: "contain",
+                                  shadow: desktopMode() ? undefined : "floating",
                                   playing: true,
                                   muted: true,
                                   loop: true,
@@ -490,6 +461,7 @@ function createOverlay(env) {
                                   w: pet.w,
                                   h: pet.h,
                                   fit: "contain",
+                                  shadow: desktopMode() ? undefined : "floating",
                               }),
                     ]
                 ),
@@ -861,12 +833,6 @@ function createOverlay(env) {
                 for (const pet of pets) {
                     const node = bubbleNode(pet, state, vw, vh);
                     if (node) layers.push(node);
-                }
-                if (!desktop) {
-                    for (const pet of pets) {
-                        const shadow = petShadowNode(pet, vw, vh);
-                        if (shadow) layers.push(shadow);
-                    }
                 }
                 for (const pet of pets) {
                     layers.push(petNode(view, pet, vw, vh));
