@@ -186,6 +186,13 @@ function createOverlay(env) {
         return typeof env.desktopWindowMode === "function" && env.desktopWindowMode() === true;
     }
 
+    function mediaShadow() {
+        // Contract 1.24 hosts cast `shadow` on ui.image/ui.video from the media's rendered
+        // alpha silhouette. Older hosts apply the generic box shadow to the whole node rect,
+        // which draws a grey slab around a transparent pet, so omit it there.
+        return !desktopMode() && env.hostSupportsMediaShadow === true ? "floating" : undefined;
+    }
+
     function previewFile() {
         return (env.catalog && env.catalog.preview) || "assets/preview/idle_breathe.webp";
     }
@@ -450,7 +457,7 @@ function createOverlay(env) {
                                   w: pet.w,
                                   h: pet.h,
                                   fit: "contain",
-                                  shadow: desktopMode() ? undefined : "floating",
+                                  shadow: mediaShadow(),
                                   playing: true,
                                   muted: true,
                                   loop: true,
@@ -461,7 +468,7 @@ function createOverlay(env) {
                                   w: pet.w,
                                   h: pet.h,
                                   fit: "contain",
-                                  shadow: desktopMode() ? undefined : "floating",
+                                  shadow: mediaShadow(),
                               }),
                     ]
                 ),
