@@ -91,6 +91,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopMoveTimer = null;
     let desktopLeader = false;
     let leaderStore = null;
+    let desktopSuspendedForShow = false;
 
     const env = {
         ctx,
@@ -220,7 +221,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function desktopRequested() {
-        return !!(state && state.config && state.config.desktopPet && desktopSupported());
+        return !desktopSuspendedForShow && !!(state && state.config && state.config.desktopPet && desktopSupported());
     }
 
     function desktopWindowActive() {
@@ -319,9 +320,14 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function finishDesktopDrag(dx, dy) {
+        // The Up event carries the pointer travel relative to the OS window as it stands at
+        // release; the aux window may still be applying the last requested move, so applying
+        // this residual again would overshoot. Flush only the latest Move residual, if any.
+        const pending = desktopMovePending;
         cancelDesktopMoveTimer();
         if (!desktopWindowOpen || !Windows || !desktopPos) return false;
-        return applyDesktopDragMove(dx, dy);
+        if (!pending) return true;
+        return applyDesktopDragMove(pending.dx, pending.dy);
     }
 
     function clampNumber(value, min, max) {
@@ -549,15 +555,36 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
+    function suspendDesktopWindowForShow() {
+        if (!desktopWindowOpen || !Windows) return false;
+        desktopSuspendedForShow = true;
+        resetDesktopDrag();
+        if (menu && typeof menu.closeDesktop === "function") menu.closeDesktop();
+        try {
+            Windows.Close(DESKTOP_WINDOW_ID);
+        } catch {}
+        desktopWindowOpen = false;
+        return true;
+    }
+
+    function resumeDesktopWindowAfterShow() {
+        if (!desktopSuspendedForShow) return;
+        desktopSuspendedForShow = false;
+        syncDesktopWindow();
+    }
+
     function showOpenCodeWindow() {
         if (platformId === "web") return;
         const url = openCodeUrlScheme() + "://console/authorized?window=dspet-bring-front";
         if (platformId === "macos") {
-            // `open -b <bundle>` drives AppKit's reopen path, which restores a minimized or
-            // hidden main window. Also send the deep link so custom builds with another bundle
-            // id still bring the window forward.
+            // `open -b <bundle>` drives AppKit's reopen path. A visible desktop-pet aux window
+            // counts as a visible window, which keeps AppKit from restoring a minimized main
+            // window, so close the aux window for the reopen and bring it back shortly after
+            // (syncDesktopWindow uses the saved desktopPos).
+            const suspended = suspendDesktopWindowForShow();
             spawnDetached("/usr/bin/open", ["-b", openCodeBundleId()]);
             task.delay(0.15, () => spawnDetached("/usr/bin/open", [url]));
+            if (suspended) task.delay(0.45, resumeDesktopWindowAfterShow);
             return;
         }
         if (platformId === "windows") {
