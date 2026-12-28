@@ -89,8 +89,6 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopPos = null;
     let desktopLocal = null;
     let desktopDragLocal0 = null;
-    let desktopMovePending = null;
-    let desktopMoveTimer = null;
     let desktopLeader = false;
     let leaderStore = null;
     let desktopSuspendedForShow = false;
@@ -285,23 +283,11 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function cancelDesktopMoveTimer() {
-        if (desktopMoveTimer) {
-            try {
-                task.cancel(desktopMoveTimer);
-            } catch {}
-            desktopMoveTimer = null;
-        }
-        desktopMovePending = null;
-    }
-
     function resetDesktopDrag() {
-        cancelDesktopMoveTimer();
         desktopDragLocal0 = null;
     }
 
     function beginDesktopDrag() {
-        cancelDesktopMoveTimer();
         desktopDragLocal0 = desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null;
     }
 
@@ -310,8 +296,11 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
         // Rune reports drag dx/dy in window points relative to the current auxiliary-window
         // origin. The pet's screen target is the current window origin plus the pet's local
-        // position at drag start plus that residual; this stays exact even when the window
-        // hits a screen edge and the pet has to slide inside the window instead.
+        // position at drag start plus that delta; this stays exact even when the window hits a
+        // work-area edge and the pet has to slide inside the window instead. Apply directly:
+        // Rune delivers at most one coalesced pointer move per frame, and deferring this to a
+        // timer/task wakes the parent host asynchronously mid-drag, which cancels the aux
+        // window's Rune drag.
         const anchor = desktopDragLocal0 || desktopLocal;
         const targetScreenX = desktopPos.x + anchor.x + dx;
         const targetScreenY = desktopPos.y + anchor.y + dy;
@@ -338,32 +327,15 @@ module.exports = plugin.defineWindow((ctx) => {
     function queueDesktopWindowMove(dx, dy) {
         if (!desktopWindowOpen || !Windows || !desktopPos) return false;
         if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
-        desktopMovePending = { dx, dy };
-        if (desktopMoveTimer) return true;
-        // One window move per frame. Pointer events queued before the next parent poll all
-        // share the same auxiliary-window origin; coalescing them keeps the residual dx/dy
-        // model exact instead of applying each residual against a still-unmoved window.
-        desktopMoveTimer = task.delay(0, () => {
-            desktopMoveTimer = null;
-            const pending = desktopMovePending;
-            desktopMovePending = null;
-            if (!pending || !desktopWindowOpen) return;
-            applyDesktopDragMove(pending.dx, pending.dy);
-        });
-        return true;
+        return applyDesktopDragMove(dx, dy);
     }
 
     function finishDesktopDrag(dx, dy) {
-        // The Up event carries the pointer travel relative to the OS window as it stands at
-        // release; the aux window may still be applying the last requested move, so applying
-        // this residual again would overshoot. Flush only the latest Move residual, if any.
-        const pending = desktopMovePending;
-        cancelDesktopMoveTimer();
         if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal) {
             desktopDragLocal0 = null;
             return false;
         }
-        const ok = pending ? applyDesktopDragMove(pending.dx, pending.dy) : true;
+        const ok = applyDesktopDragMove(dx, dy);
         desktopDragLocal0 = null;
         return ok;
     }

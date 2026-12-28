@@ -362,13 +362,14 @@ function createOverlay(env) {
         if (!env.drag || env.drag.petId !== petId) return;
         if (phase === "move") {
             if (desktop) {
-                // Because the aux window follows the pointer, Rune's dx/dy returns to ~0
-                // after each frame move. Track accumulated travel for click suppression and
-                // coalesce window moves once per frame in init.js.
+                // Because the aux window follows the pointer, Rune's dx/dy is the residual
+                // relative to that window's current origin. Track accumulated travel for click
+                // suppression and move the window/pet directly in init.js. Do not forward
+                // drag_move to the engine: its snapshot wakes the parent host to rebuild the
+                // aux window mid-drag, which cancels the Rune drag on the second update.
                 env.drag.travel = (env.drag.travel || 0) + Math.abs(dx) + Math.abs(dy);
                 if (env.drag.travel > 4) env.drag.moved = true;
                 if (typeof env.queueDesktopWindowMove === "function") env.queueDesktopWindowMove(dx, dy);
-                env.send({ type: "pointer", petId, event: { phase: "drag_move", dx: 0, dy: 0 } });
             } else {
                 if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
                 env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
