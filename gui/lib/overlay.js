@@ -230,16 +230,14 @@ function createOverlay(env) {
 
     function petShadowStyle() {
         const state = env.getState();
-        return state && state.config && state.config.petShadow === "drop" ? "drop" : "blob";
+        const style = state && state.config ? state.config.petShadow : "";
+        return style === "drop" || style === "none" ? style : "blob";
     }
 
     function mediaShadow() {
-        // Contract 1.24 hosts cast `shadow` on ui.image/ui.video from the media's rendered
-        // alpha silhouette. Older hosts apply the generic box shadow to the whole node rect,
-        // which draws a grey slab around a transparent pet, so omit it there.
-        return !desktopMode() && petShadowStyle() === "drop" && env.hostSupportsMediaShadow === true
-            ? "floating"
-            : undefined;
+        // `drop` relies on the host's media alpha-silhouette shadow support; until the upstream
+        // feature request is implemented the host ignores/does not draw this shadow.
+        return !desktopMode() && petShadowStyle() === "drop" ? "floating" : undefined;
     }
 
     function previewFile() {
@@ -1046,7 +1044,7 @@ function createOverlay(env) {
                     const node = bubbleNode(pet, state, vw, vh);
                     if (node) layers.push(node);
                 }
-                if (!desktop && state.config.petShadow !== "drop") {
+                if (!desktop && state.config.petShadow !== "drop" && state.config.petShadow !== "none") {
                     for (const pet of pets) {
                         const shadow = petShadowNode(pet, vw, vh);
                         if (shadow) layers.push(shadow);

@@ -196,10 +196,10 @@
   "settings.flightTilt.title": "Tilt in flight",
   "settings.flightTilt.description": "Lean into a throw while flying through the window.",
   "settings.petShadow.title": "Pet shadow",
-  "settings.petShadow.description": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged.",
-  "settings.petShadow.descriptionUnsupported": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged. This OpenCode host is older than contract 1.24, so Drop shows no pet shadow.",
+  "settings.petShadow.description": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged. Whether Drop renders correctly depends on whether the official OpenCode project fixes the corresponding GitHub issue (anomalyco/opencode#76947); until then it may show no pet shadow.",
   "settings.petShadow.blob": "Blob shadow",
   "settings.petShadow.drop": "Drop shadow",
+  "settings.petShadow.none": "No shadow",
   "settings.throwPower.title": "Throw power",
   "settings.throwPower.description": "How far a flick sends the pet flying (0.4–2.0).",
 

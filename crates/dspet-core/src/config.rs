@@ -41,6 +41,7 @@ pub enum PetShadow {
     #[default]
     Blob,
     Drop,
+    None,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -288,14 +289,18 @@ mod tests {
     }
 
     #[test]
-    fn pet_shadow_defaults_to_blob_and_accepts_drop() {
+    fn pet_shadow_defaults_to_blob_and_accepts_all_styles() {
         let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
         assert_eq!(legacy.pet_shadow, PetShadow::Blob);
         let mut c = Config::default();
-        c.apply_patch(&serde_json::json!({"petShadow": "drop"}));
-        assert_eq!(c.pet_shadow, PetShadow::Drop);
-        c.apply_patch(&serde_json::json!({"petShadow": "blob"}));
-        assert_eq!(c.pet_shadow, PetShadow::Blob);
+        for (value, expected) in [
+            ("drop", PetShadow::Drop),
+            ("none", PetShadow::None),
+            ("blob", PetShadow::Blob),
+        ] {
+            c.apply_patch(&serde_json::json!({ "petShadow": value }));
+            assert_eq!(c.pet_shadow, expected);
+        }
     }
 
     #[test]

@@ -196,10 +196,10 @@
   "settings.flightTilt.title": "飛行傾斜",
   "settings.flightTilt.description": "被丟出去時身體跟著飛行方向傾斜。",
   "settings.petShadow.title": "寵物陰影",
-  "settings.petShadow.description": "OpenCode 視窗內寵物的陰影樣式；訊息氣泡的陰影不受影響。",
-  "settings.petShadow.descriptionUnsupported": "OpenCode 視窗內寵物的陰影樣式；訊息氣泡的陰影不受影響。目前 OpenCode 宿主早於 contract 1.24，選擇「投影」時不會顯示寵物陰影。",
+  "settings.petShadow.description": "OpenCode 視窗內寵物的陰影樣式；訊息氣泡的陰影不受影響。「投影」能否正常顯示取決於 OpenCode 官方是否修復對應的 GitHub issue（anomalyco/opencode#76947）；修復前可能不會顯示寵物陰影。",
   "settings.petShadow.blob": "團影",
   "settings.petShadow.drop": "投影",
+  "settings.petShadow.none": "無陰影",
   "settings.throwPower.title": "拋擲力度",
   "settings.throwPower.description": "甩出去時飛得多遠（0.4–2.0）。",
 

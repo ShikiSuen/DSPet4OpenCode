@@ -63,14 +63,6 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     })();
     const platformId = safeCall(() => App.Platform, "");
-    const hostContract = String(safeCall(() => ctx.contract, "1.0") || "1.0");
-    const hostSupportsMediaShadow = (() => {
-        const match = /^(\d+)\.(\d+)$/.exec(hostContract.trim());
-        if (!match) return false;
-        const major = Number(match[1]);
-        const minor = Number(match[2]);
-        return major > 1 || (major === 1 && minor >= 24);
-    })();
 
     let state = null;
     let engineInfo = null;
@@ -132,8 +124,6 @@ module.exports = plugin.defineWindow((ctx) => {
         catalog,
         VERSION,
         APP_VERSION: VERSION,
-        hostContract,
-        hostSupportsMediaShadow,
         dataDir,
         changed,
         uiChanged,
