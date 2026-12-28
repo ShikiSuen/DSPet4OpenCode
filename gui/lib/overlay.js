@@ -411,7 +411,13 @@ function createOverlay(env) {
             env.send({
                 type: "pointer",
                 petId,
-                event: { phase: "drag_up", dx: releaseDx, dy: releaseDy, cancelled: ev.cancelled === true },
+                event: {
+                    phase: "drag_up",
+                    dx: releaseDx,
+                    dy: releaseDy,
+                    cancelled: ev.cancelled === true,
+                    snap: desktop ? true : undefined,
+                },
             });
         }
     }

@@ -90,12 +90,16 @@ module.exports = plugin.defineWindow((ctx) => {
     let localized = [];
     const DESKTOP_WINDOW_ID = "desktop-pet";
     const desktopWindowSize = { width: 460, height: 620 };
+    const DESKTOP_DRAG_LAG_X = 56;
+    const DESKTOP_DRAG_LAG_Y = 150;
     const thisWindowId = safeCall(() => System.RandomId(), "") || String(Date.now()) + ":" + Math.random();
     let desktopWindowRegistered = false;
     let desktopWindowOpen = false;
     let desktopPos = null;
     let desktopLocal = null;
     let desktopDragPressPos = null;
+    let desktopDragOrigin = null;
+    let desktopDragPointerDelta = { x: 0, y: 0 };
     let desktopDragging = false;
     let desktopLeader = false;
     let leaderStore = null;
@@ -308,11 +312,16 @@ module.exports = plugin.defineWindow((ctx) => {
     function resetDesktopDrag() {
         desktopDragging = false;
         desktopDragPressPos = null;
+        desktopDragOrigin = null;
+        desktopDragPointerDelta = { x: 0, y: 0 };
     }
 
     function beginDesktopDrag() {
         desktopDragging = true;
         desktopDragPressPos = desktopPos ? { x: desktopPos.x, y: desktopPos.y } : null;
+        const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+        desktopDragOrigin = pet ? { x: pet.x, y: pet.y } : null;
+        desktopDragPointerDelta = { x: 0, y: 0 };
     }
 
     // Rune reports pointer travel in current aux-window coordinates. Add the window displacement
@@ -321,10 +330,12 @@ module.exports = plugin.defineWindow((ctx) => {
     function desktopDragDelta(dx, dy) {
         const shiftX = desktopDragPressPos && desktopPos ? desktopPos.x - desktopDragPressPos.x : 0;
         const shiftY = desktopDragPressPos && desktopPos ? desktopPos.y - desktopDragPressPos.y : 0;
-        return {
+        const delta = {
             dx: (Number.isFinite(dx) ? dx : 0) + shiftX,
             dy: (Number.isFinite(dy) ? dy : 0) + shiftY,
         };
+        desktopDragPointerDelta = { x: delta.dx, y: delta.dy };
+        return delta;
     }
 
     function finishDesktopDrag() {
@@ -345,7 +356,23 @@ module.exports = plugin.defineWindow((ctx) => {
     function syncDesktopPet(pet) {
         if (!desktopWindowOpen || !Windows || !desktopPos || !pet) return;
         const work = desktopWorkRect();
-        const layout = desktopLayoutForPetScreen(work.x + pet.x, work.y + pet.y);
+        let visualX = pet.x;
+        let visualY = pet.y;
+        if (desktopDragging && desktopDragOrigin) {
+            // Keep the pointer inside the 460x620 aux window while the engine spring lags behind
+            // it; otherwise Rune cancels the held drag halfway. The visual lag is capped so the
+            // grab point plus lag still fits inside the window margins; the engine catches up
+            // and snaps to the pointer target on release.
+            const targetX = desktopDragOrigin.x + desktopDragPointerDelta.x;
+            const targetY = desktopDragOrigin.y + desktopDragPointerDelta.y;
+            const marginX = Math.max(0, (desktopWindowSize.width - pet.w) / 2 - 12);
+            const marginY = Math.max(0, (desktopWindowSize.height - pet.h) / 2 - 12);
+            const maxLagX = Math.min(DESKTOP_DRAG_LAG_X, marginX);
+            const maxLagY = Math.min(DESKTOP_DRAG_LAG_Y, marginY);
+            visualX = pet.x + clampNumber(targetX - pet.x, -maxLagX, maxLagX);
+            visualY = pet.y + clampNumber(targetY - pet.y, -maxLagY, maxLagY);
+        }
+        const layout = desktopLayoutForPetScreen(work.x + visualX, work.y + visualY);
         if (!desktopLocal) desktopLocal = layout.local;
         if (layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y) {
             desktopPos = layout.pos;

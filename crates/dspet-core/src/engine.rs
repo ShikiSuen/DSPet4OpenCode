@@ -1284,9 +1284,19 @@ impl Engine {
             PointerCommand::Click => self.on_click(idx, now),
             PointerCommand::DragDown { dx, dy } => self.on_drag_down(idx, dx, dy, now),
             PointerCommand::DragMove { dx, dy } => self.on_drag_move(idx, dx, dy, now),
-            PointerCommand::DragUp { dx, dy, cancelled } => {
-                self.on_drag_up(idx, dx, dy, cancelled.unwrap_or(false), now)
-            }
+            PointerCommand::DragUp {
+                dx,
+                dy,
+                cancelled,
+                snap,
+            } => self.on_drag_up(
+                idx,
+                dx,
+                dy,
+                cancelled.unwrap_or(false),
+                snap.unwrap_or(false),
+                now,
+            ),
             PointerCommand::Hover { entered: _ } => {}
             PointerCommand::Context { x: _, y: _ } => {}
             PointerCommand::DismissBubble => self.clear_bubble(idx),
@@ -1405,16 +1415,19 @@ impl Engine {
         self.dirty = true;
     }
 
-    fn on_drag_up(&mut self, idx: usize, dx: f64, dy: f64, cancelled: bool, now: u64) {
+    fn on_drag_up(&mut self, idx: usize, dx: f64, dy: f64, cancelled: bool, snap: bool, now: u64) {
         // Apply the final pointer position before computing the release velocity.
         self.on_drag_move(idx, dx, dy, now);
         let Mode::Dragging {
-            origin, samples, ..
+            target, samples, ..
         } = self.pets[idx].mode.clone()
         else {
             return;
         };
-        let _ = origin;
+        if snap {
+            self.pets[idx].x = target[0];
+            self.pets[idx].y = target[1];
+        }
         let mut vx = 0.0;
         let mut vy = 0.0;
         if !cancelled && samples.len() >= 2 {
@@ -3511,6 +3524,7 @@ mod tests {
                     dx: -300.0,
                     dy: 20.0,
                     cancelled: None,
+                    snap: None,
                 },
             },
             t_up,
@@ -3561,6 +3575,7 @@ mod tests {
                     dx: 0.0,
                     dy: 0.0,
                     cancelled: Some(false),
+                    snap: None,
                 },
             },
             t + 80,
@@ -3569,6 +3584,48 @@ mod tests {
         let snap = engine.snapshot();
         assert_ne!(snap.pets[0].behavior, "thrown");
         assert_eq!(snap.pets[0].behavior, "idle");
+    }
+
+    #[test]
+    fn drag_up_snap_places_pet_at_target() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragDown { dx: 0.0, dy: 0.0 },
+            },
+            t,
+        );
+        engine.tick(t);
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragMove { dx: 20.0, dy: 10.0 },
+            },
+            t + 40,
+        );
+        engine.tick(t + 40);
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragUp {
+                    dx: 20.0,
+                    dy: 10.0,
+                    cancelled: Some(true),
+                    snap: Some(true),
+                },
+            },
+            t + 60,
+        );
+        engine.tick(t + 60);
+        let snap = engine.snapshot();
+        assert_eq!(snap.pets[0].x, 1092.0);
+        assert_eq!(snap.pets[0].y, 190.0);
     }
 
     #[test]
@@ -4531,6 +4588,7 @@ mod tests {
                         dx: 200.0,
                         dy: 0.0,
                         cancelled: None,
+                        snap: None,
                     },
                 },
                 up,

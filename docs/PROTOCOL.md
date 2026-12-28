@@ -52,7 +52,7 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 {"type":"pointer","event":{"phase":"hover","entered":true}}
 ```
 
-- `dx`／`dy` 是**自按下以來的累積指標位移**（Rune `onDrag` 的 `dx`,`dy`，相對按下點）。`drag_up` 會再套用最後位置後依最近 160 ms 樣本算速度。
+- `dx`／`dy` 是**自按下以來的累積指標位移**（Rune `onDrag` 的 `dx`,`dy`，相對按下點）。`drag_up` 會再套用最後位置後依最近 160 ms 樣本算速度；可選 `snap: true` 會先把寵物放到最後目標位置再判斷釋放（桌面 singleton 用它補上拖曳視覺延遲，避免放開時回跳）。
 - `click`：雙擊判定（380 ms 內）→ `effect: open_chat`；否則播放點擊回應。
 - `drag_*`：睡眠中會被拒絕；正常時進入 `Dragging`（播放拖曳動畫）→ 釋放後可能 `Thrown`。
 - `hover`／`context` 目前只為協定完整性，引擎不動作（滑鼠懸停與右鍵選單由 GUI 直接處理）。
