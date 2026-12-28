@@ -191,8 +191,6 @@
   "settings.macosMov2x.description": "以 2×（等效 48 fps）播放 HEVC MOV 動畫。僅在關閉 WebP 動畫時生效；WebP 播放不受影響。",
   "settings.showName.title": "滑過顯示名字",
   "settings.showName.description": "滑鼠停在寵物上時顯示小名牌。",
-  "settings.sound.title": "點擊音效",
-  "settings.sound.description": "點寵物時播放輕柔的啾一聲。",
   "settings.rigidDrag.title": "硬拖曳",
   "settings.rigidDrag.description": "拖曳時立即貼齊游標，不使用彈簧跟隨。",
   "settings.flightTilt.title": "飛行傾斜",

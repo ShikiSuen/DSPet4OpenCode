@@ -28,7 +28,7 @@ DSPet 是「Rust 引擎 sidecar + OpenCode Desktop GUI 插件」的組合。這�
 
 OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeScript 模組，只能載入 `plugin.toml`、JS／TS、JSON、HTML、CSS、WGSL 與 SVG icon，**不能**在插件資料夾裡放原生二進位檔，也沒有 WASM 執行環境。因此：
 
-- **渲染與主機整合**留在 GUI 插件：`window.overlay`、`Images`、`Video`、`Menu`、`Dialog`、`Settings`、`Server`、`Process`、`Audio`、`Toast` 等服務都是 OpenCode Desktop 原生能力。
+- **渲染與主機整合**留在 GUI 插件：`window.overlay`、`Images`、`Video`、`Menu`、`Dialog`、`Settings`、`Server`、`Process`、`Toast` 等服務都是 OpenCode Desktop 原生能力。
 - **模擬與領域邏輯**放在 Rust：`dspet-core` 是獨立的 stdio 子行程，開機時由插件以 `process` 能力啟動（`Process.Spawn`）。引擎是可獨立測試的純 Rust library（`Engine`），`main.rs` 只做參數解析、stdio reader thread 與事件迴圈。
 - Release 二進位約 700 KB（`opt-level = "z"`、LTO、strip），只依賴 `serde`／`serde_json`。
 
@@ -80,7 +80,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 
 - 睡眠中 → 叫醒（播放 `sleep_wake` 並顯示醒來台詞）。
 - 與上次點擊間隔 ≤380 ms → 視為雙擊，發出 `effect: open_chat`，不播點擊回應。
-- 否則播放隨機 `clicks` 動畫、顯示隨機台詞（3.6 秒）、`after = Resume`，若 `sound` 開啟則發出 `effect: sound`。
+- 否則播放隨機 `clicks` 動畫、顯示隨機台詞（3.6 秒）、`after = Resume`。
 
 `DragDown` 時記錄 `origin` 與目標；`DragMove` 以累積位移 `dx,dy` 更新目標（夾在視窗邊界內）；`DragUp` 呼叫 `on_drag_move` 後以最近 160 ms 樣本計算指標速度（位移 <12 ms 視為 0），上限 `2600 * throwPower` px/s，速度低於 120 px/s 或取消時直接放下。
 
@@ -166,4 +166,4 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - 引擎只讀寫 `--data-dir` 下的 JSON 檔，不存取工作區或其他路徑。
 - 所有使用者文字（聊天、待辦、筆記、人設、名字）在進入氣泡前會去除控制字元並截斷（氣泡 240 字元）；AI prompt 中的人設上限 2000 字元；筆記 Markdown 連結只放行 `http(s)`。
 - AI 暫存 session 標題固定為 `DSPet chat`，不帶任何憑證；模型呼叫本身沿用 OpenCode 伺服器現有的 provider 認證。
-- 插件資料夾中的 `assets/`（MOV、WebP、WAV）與 `bin/dspet-core` 不在 OpenCode 的插件原始碼信任雜湊內；只從可信任的倉庫／安裝腳本安裝。
+- 插件資料夾中的 `assets/`（MOV、WebP）與 `bin/dspet-core` 不在 OpenCode 的插件原始碼信任雜湊內；只從可信任的倉庫／安裝腳本安裝。

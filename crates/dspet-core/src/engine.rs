@@ -1320,12 +1320,6 @@ impl Engine {
         if !self.config.click_reactions {
             return;
         }
-        if self.config.sound {
-            self.outbox.push(Outgoing::Effect {
-                name: "sound".to_owned(),
-                data: json!({ "kind": "click" }),
-            });
-        }
         let pool = self.catalog.pools.clicks.clone();
         let anim = self.pick_anim(&pool, "click_wave");
         let line = content::click_line(self.lang, &mut self.rng);
@@ -3457,10 +3451,7 @@ mod tests {
             until + 100,
         );
         engine.tick(until + 100);
-        let out = engine.take_outgoing();
-        assert!(out
-            .iter()
-            .any(|m| matches!(m, Outgoing::Effect { name, .. } if name == "sound")));
+        let _ = engine.take_outgoing();
         let snap = engine.snapshot();
         assert_eq!(snap.pets[0].behavior, "acting");
         assert_eq!(snap.stats.clicks, 1);

@@ -86,8 +86,6 @@ pub struct Config {
     pub sleep_talk: bool,
     /// Speech and status bubbles.
     pub bubbles: bool,
-    /// Click sounds.
-    pub sound: bool,
     /// Follow the host's reduced-motion preference. Set by the GUI.
     pub reduced_motion: bool,
     /// "auto", "en", "zh-Hant" or "zh-Hans".
@@ -151,7 +149,6 @@ impl Default for Config {
             reminders_enabled: true,
             sleep_talk: true,
             bubbles: true,
-            sound: true,
             reduced_motion: false,
             language: "auto".to_owned(),
             show_name_on_hover: true,

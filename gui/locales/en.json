@@ -191,8 +191,6 @@
   "settings.macosMov2x.description": "Play HEVC MOV animations at 2× (48 fps effective). Only applies when WebP animations are off; WebP playback is unchanged.",
   "settings.showName.title": "Show name on hover",
   "settings.showName.description": "Show a little name tag while the pointer is over the pet.",
-  "settings.sound.title": "Click sound",
-  "settings.sound.description": "Play a soft quack when the pet is clicked.",
   "settings.rigidDrag.title": "Rigid drag",
   "settings.rigidDrag.description": "Follow the pointer immediately instead of springing after it.",
   "settings.flightTilt.title": "Tilt in flight",

@@ -15,12 +15,12 @@ DSPet 把 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid`（
 - **115 段 dsh-pet 動畫**：macOS 使用 dsh-pet-mov 的 HEVC-with-Alpha MOV（640×360、24 fps 素材以 2× 速率播放＝等效 48 fps，alpha 保留），透過 OpenCode 原生 `ui.video` 播放，比先前 360×203 動態 WebP 更清晰也更小（87 MiB vs 104.5 MiB）；其餘平台使用同解析度的 animated WebP fallback（640×360、從 24 fps 每 4 幀抽 1 幀＝6 fps 取樣、以 12 fps 時間戳播放＝2× 速率、q30，alpha 保留），由 Rune `ui.image` 原生播放。涵蓋待機、點擊回應、移動、碎碎念、工作狀態、餘額、睡覺、小動作／玩耍／吃什麼／時節／文字，以及吃白飯特別動作。
 - **Rust 引擎（`dspet-core`）**：以 JSON-lines 經 stdin/stdout 與 GUI 插件通訊；模擬 60 Hz 幾何/物理、動畫狀態機、氣泡、提醒與持久化。release 二進位只有約 700 KB，無 async runtime、只依賴 `serde`／`serde_json`。
 - **真實互動手感**：
-  - 點擊 → 隨機點擊回應動畫 + 台詞 + 點擊音效。
+  - 點擊 → 隨機點擊回應動畫 + 台詞。
   - 雙擊 → 開啟聊天窗。
   - 拖曳 → 彈簧跟手（可切硬拖曳）；放開依指標速度甩出，重力、牆面／地板反彈、地面摩擦、撞擊動畫、飛行傾斜，最後自動回穩。
   - 右鍵 → OpenCode 原生選單：聊天、碎碎念、分類動畫子選單（全部 115 段可點播）、待辦、筆記、睡覺／起床、回到角落、隱藏、設定。
   - 懸停 → 顯示名字與狀態小名牌。
-- **可調外觀與行為**：大小 160–640、四個角落、多開同伴 0–3 隻、自主漫遊、隨機動作、點擊回應、氣泡、音效、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
+- **可調外觀與行為**：大小 160–640、四個角落、多開同伴 0–3 隻、自主漫遊、隨機動作、點擊回應、氣泡、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
 - **跟隨 OpenCode 工作狀態**：監聽所有工作階段的 `session.execution.*`、`session.tool.*`、`session.reasoning.*`、`permission.*`、`form.*` 事件，彙整成多 session 狀態；只要任一 session 仍在思考／工作／等待，鯨魚就維持忙碌。狀態氣泡是單一 VStack：每個 row 以粗體顯示 session title，下方以較小字級顯示該 session 的 reasoning 前綴、shell 命令前綴或等待決策的問題前綴，最多顯示最新 4 個 session；超過 4 個進行中 session 時底部顯示總計執行數量。等待權限或回答問題時以半透明橙底白字提示並催促主人盡快決定；成功與錯誤只播一次、氣泡 10 秒後收起。
 - **AI 聊天（透過目前 OpenCode 伺服器）**：雙擊寵物開啟聊天窗；AI 回覆使用目前作用中的 OpenCode 模型，每次請求建立一個隱藏暫存 session、完成後立即刪除，不留下垃圾 session，也不讓上下文無限膨脹。連不上或失敗時自動退回內建台詞，聊天記錄仍完整保存。
 - **AI 碎碎念（可選，預設關閉）**：用模型產生自動碎碎念；預設使用內建台詞以免花 token。
@@ -71,7 +71,7 @@ scripts/uninstall.sh                                     # 移除插件與引擎
 scripts/uninstall.sh --purge                             # 連同 plugin-data/dspet 一起刪除
 ```
 
-> **插件信任**：OpenCode 會以插件原始碼（JS／JSON／SVG 等）的 SHA-256 記住信任；更新插件後需要重新確認。`assets/` 下的 MOV／WebP／WAV 與 `bin/` 下的 Rust 執行檔是安裝腳本從本機倉庫建置、複製而來，不在 OpenCode 的插件信任雜湊範圍內；請只從你信任的來源安裝。
+> **插件信任**：OpenCode 會以插件原始碼（JS／JSON／SVG 等）的 SHA-256 記住信任；更新插件後需要重新確認。`assets/` 下的 MOV／WebP 與 `bin/` 下的 Rust 執行檔是安裝腳本從本機倉庫建置、複製而來，不在 OpenCode 的插件信任雜湊範圍內；請只從你信任的來源安裝。
 
 ### 進階：自訂引擎路徑或開發模式
 
@@ -96,7 +96,7 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 
 | 動作 | 效果 |
 | --- | --- |
-| 左鍵點一下 | 隨機點擊回應動畫＋台詞＋點擊音效（可關） |
+| 左鍵點一下 | 隨機點擊回應動畫＋台詞 |
 | 左鍵快速點兩下 | 開啟「與鯨魚娘聊天」對話窗 |
 | 按住拖曳 | 彈簧跟手拖著走（可切硬拖曳）；放開可甩出去 |
 | 右鍵 | 原生右鍵選單（聊天／碎碎念／動畫分類子選單／待辦／筆記／睡覺／回到角落／隱藏／設定） |
@@ -160,7 +160,6 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `remindersEnabled` | `true` | 待辦提醒 |
 | `sleepTalk` | `true` | 睡覺說夢話 |
 | `bubbles` | `true` | 顯示氣泡 |
-| `sound` | `true` | 點擊音效 |
 | `reducedMotion` | `false` | 減少動態效果（跟隨系統或手動開啟；開啟時不漫遊、不飛行傾斜、拖曳立即跟手） |
 | `language` | `auto` | `auto`／`en`／`zh-Hant`／`zh-Hans` |
 | `showNameOnHover` | `true` | 懸停顯示名字 |
@@ -202,7 +201,6 @@ DSPet4OpenCode/
 │   ├── assets/anim/*.mov        # macOS HEVC-alpha 動畫（87 MiB）
 │   ├── assets/anim/*.webp       # 其他平台 animated WebP fallback（640×360／6 fps 取樣、12 fps 播放／q30）
 │   ├── assets/preview/idle_breathe.webp  # 對話框／影片載入預覽
-│   ├── assets/sound/click.wav
 │   └── icons/logo.svg
 ├── scripts/{build_assets.py,install.sh,uninstall.sh}
 ├── docs/{ARCHITECTURE.md,PROTOCOL.md,plugin.schema.json,screenshots/}
@@ -258,4 +256,4 @@ scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到
 ## 授權
 
 - 本專案程式碼：MIT（見 [LICENSE](LICENSE)）。
-- 角色動畫素材與點擊音效：來自 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid` 預設（MIT），詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- 角色動畫素材：來自 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid` 預設（MIT），詳見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

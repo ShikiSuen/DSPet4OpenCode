@@ -207,7 +207,6 @@ function createSettings(env) {
         }
         appearanceRows.push(
             switchRow("dspet-show-name", "settings.showName.title", "settings.showName.description", "showNameOnHover"),
-            switchRow("dspet-sound", "settings.sound.title", "settings.sound.description", "sound"),
             switchRow("dspet-rigid-drag", "settings.rigidDrag.title", "settings.rigidDrag.description", "rigidDrag"),
             switchRow("dspet-flight-tilt", "settings.flightTilt.title", "settings.flightTilt.description", "flightTilt"),
             ui.settingsRow(

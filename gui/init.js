@@ -26,7 +26,6 @@ module.exports = plugin.defineWindow((ctx) => {
     const Menu = ctx.GetService("Menu");
     const Toast = ctx.GetService("Toast");
     const Layout = ctx.GetService("Layout");
-    const Audio = ctx.GetService("Audio");
     const Server = ctx.GetService("Server");
     const Sessions = ctx.GetService("Sessions");
     const Composer = ctx.GetService("Composer");
@@ -112,7 +111,6 @@ module.exports = plugin.defineWindow((ctx) => {
         Menu,
         Toast,
         Layout,
-        Audio,
         Server,
         Sessions,
         Composer,
@@ -657,22 +655,9 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
-    function handleEffect(name, data) {
+    function handleEffect(name) {
         if (name === "open_chat") {
             openChat();
-            return;
-        }
-        if (name === "sound") {
-            const kind = data && data.kind;
-            if (kind === "click" && state && state.config && state.config.sound) {
-                task.spawn(async () => {
-                    try {
-                        await Audio.PlayFileAsync("assets/sound/click-duck.wav", { volume: 0.35 });
-                    } catch (err) {
-                        Console.Warn("DSPet click sound failed", String(err));
-                    }
-                });
-            }
         }
     }
 
@@ -758,7 +743,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 handleAiRequest(message);
                 break;
             case "effect":
-                handleEffect(message.name, message.data);
+                handleEffect(message.name);
                 break;
             case "error":
                 Console.Warn("DSPet engine error:", message.message || "unknown error");

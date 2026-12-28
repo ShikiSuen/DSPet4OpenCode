@@ -94,10 +94,10 @@ crates/dspet-core/src/main.rs   stdio reader thread + timeout 迴圈
    `lib/ai.js` 每次請求：建立 → `Sessions.SetOwner(id, { hideFromList: true, badge: "Pet" })` → `POST /api/session/{id}/prompt` → `POST /api/experimental/session/{id}/wait` → `GET /api/session/{id}/message?order=asc&limit=100` → `finally` 裡 `DELETE /api/session/{id}`。不要改成累積的長駐 session（上下文會膨脹、殘留垃圾 session）。GET message 必須指定 `order=asc`，`extractReply` 才能正確取「最後一則 user 之後的 assistant 文字」。
 
 8. **素材與目錄是產物，不要手改**
-   `gui/assets/anim/*.mov`、`gui/assets/anim/*.webp`、`gui/assets/preview/idle_breathe.webp`、`gui/assets/sound/click.wav`、`gui/data/catalog.json` 由 `scripts/build_assets.py`／dsh-pet／dsh-pet-mov 產生。改動動畫設定要改腳本再重跑，不要只改 catalog 或手動加檔。原始素材是 dsh-pet 與 dsh-pet-mov 的 `whale-maid`（MIT），保持 `THIRD_PARTY_NOTICES.md` 準確。
+   `gui/assets/anim/*.mov`、`gui/assets/anim/*.webp`、`gui/assets/preview/idle_breathe.webp`、`gui/data/catalog.json` 由 `scripts/build_assets.py`／dsh-pet／dsh-pet-mov 產生。改動動畫設定要改腳本再重跑，不要只改 catalog 或手動加檔。原始素材是 dsh-pet 與 dsh-pet-mov 的 `whale-maid`（MIT），保持 `THIRD_PARTY_NOTICES.md` 準確。
 
 9. **插件資料夾的限制**
-   OpenCode 掃描插件資料夾時只保留 `plugin.toml`、JS/TS、JSON、HTML、CSS、WGSL、`icons/**/*.svg`，單檔 ≤2 MiB、總計 ≤16 MiB；但 `Images`／`Audio`／`Process` 會從 plugin 資料夾的 `assets/`、`bin/` 直接讀取非 kept 檔。此 addon 依賴**本地資料夾安裝**（`<data>/plugins/dspet` 或 `--plugin-dir`），且這些二進位／媒體檔不在 OpenCode 插件信任雜湊內。不要試圖把 `bin/` 打包進 npm 風格插件；維持 `scripts/install.sh` 的本機建置／複製流程。
+   OpenCode 掃描插件資料夾時只保留 `plugin.toml`、JS/TS、JSON、HTML、CSS、WGSL、`icons/**/*.svg`，單檔 ≤2 MiB、總計 ≤16 MiB；但 `Images`／`Process` 會從 plugin 資料夾的 `assets/`、`bin/` 直接讀取非 kept 檔。此 addon 依賴**本地資料夾安裝**（`<data>/plugins/dspet` 或 `--plugin-dir`），且這些二進位／媒體檔不在 OpenCode 插件信任雜湊內。不要試圖把 `bin/` 打包進 npm 風格插件；維持 `scripts/install.sh` 的本機建置／複製流程。
 
 10. **預設位置與氣泡安全區**
     `Config` 預設 `marginY = 180`、`marginX = 28`；`overlay.js` 氣泡上方安全區 `safeTop ≈ 44`（視窗高度 6%）。這是為了避開 OpenCode 標題列、頁首與分頁列；不要隨意改回 dsh-pet 的 100，否則寵物與歡迎氣泡會壓到視窗 chrome。寵物本體可被拖到視窗任何位置，氣泡上方不足時自動改放下方。
@@ -160,5 +160,5 @@ RUNE_DIRS_ROOT="$R" /Applications/OpenCode.app/Contents/MacOS/OpenCode \
   不要把 `target/` 用 `git add -f` 加入；交付前確認 `git status --short` 乾淨、`du -sh .git` 沒有異常腫脹。
 - Commit 訊息用 conventional 風格：`type(scope): summary`，type 為 `feat`／`fix`／`docs`／`chore`／`refactor`／`test`；scope 可省。`git push` 是使用者專權。
 - 刻意不做的功能（除非使用者明確要求，不要「順手」補上）：語音 TTS／麥克風、餘額查詢、天氣、系統通知、系統托盤／桌面透明置頂窗、自訂 pet pack、吃白飯互動玩法、跨視窗共享寵物引擎。`README.md` 的對照表是範圍基準。
-- 素材授權：角色動畫與點擊音效來自 dsh-pet（MIT，Copyright (c) 2026 PC2005-cloud）；保持 `LICENSE`、`THIRD_PARTY_NOTICES.md` 與 README 的標註。
+- 素材授權：角色動畫來自 dsh-pet（MIT，Copyright (c) 2026 PC2005-cloud）；保持 `LICENSE`、`THIRD_PARTY_NOTICES.md` 與 README 的標註。
 - 不要把真實個資、憑證、API key、session id 或使用者本機絕對路徑寫進原始碼、測試、截圖或文件；headless 範例路徑用 `$R` 佔位。

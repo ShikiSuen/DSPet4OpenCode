@@ -2,9 +2,8 @@
 
 ## dsh-pet (whale-maid character assets)
 
-The animation clips under `gui/assets/anim/` (both `.mov` and `.webp`), the
-preview image `gui/assets/preview/idle_breathe.webp`, and the click sound
-`gui/assets/sound/click.wav` are copied/transcoded from the
+The animation clips under `gui/assets/anim/` (both `.mov` and `.webp`) and the
+preview image `gui/assets/preview/idle_breathe.webp` are copied/transcoded from the
 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) `whale-maid` preset and its
 HEVC-alpha mirror [dsh-pet-mov](https://github.com/dsh-tauri-desk/dsh-pet-mov), both
 distributed under the MIT License:
