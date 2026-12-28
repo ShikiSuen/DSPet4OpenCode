@@ -173,8 +173,9 @@ function createMenu(env) {
                 ui.text("← " + t("menu.back"), {
                     key: "dspet-desktop-menu-back-text-" + index,
                     size: 13,
-                    lineHeight: 18,
-                    color: "text-base",
+                    lineHeight: 16,
+                    tracking: -0.04,
+                    color: "text-chrome",
                     grow: 1,
                     minW: 0,
                     noWrap: true,
@@ -186,8 +187,8 @@ function createMenu(env) {
                 children.push(
                     ui.icon(item.icon, {
                         key: "dspet-desktop-menu-icon-" + index,
-                        size: 15,
-                        color: "icon-weak",
+                        size: 16,
+                        color: "icon-strong",
                     })
                 );
             }
@@ -195,8 +196,9 @@ function createMenu(env) {
                 ui.text(item.title, {
                     key: "dspet-desktop-menu-title-" + index,
                     size: 13,
-                    lineHeight: 18,
-                    color: "text-base",
+                    lineHeight: 16,
+                    tracking: -0.04,
+                    color: "text-chrome",
                     grow: 1,
                     minW: 0,
                     noWrap: true,
@@ -207,7 +209,7 @@ function createMenu(env) {
                 children.push(
                     ui.icon("chevron-right", {
                         key: "dspet-desktop-menu-chevron-" + index,
-                        size: 14,
+                        size: 16,
                         color: "icon-weak",
                     })
                 );
@@ -217,12 +219,13 @@ function createMenu(env) {
             {
                 key: "dspet-desktop-menu-row-" + index + "-" + (isBack ? "back" : item.id || "item"),
                 w: "full",
-                h: 30,
-                px: 8,
+                h: 28,
+                pl: 12,
+                pr: 6,
                 gap: 8,
                 align: "center",
-                radius: 6,
-                hover: "surface-hover",
+                radius: 4,
+                hover: "surface-selected",
                 cursor: "pointer",
                 role: "button",
                 label: isBack ? t("menu.back") : item.title,
@@ -241,10 +244,10 @@ function createMenu(env) {
         if (!page) return null;
         const margin = 8;
         const panelW = Math.min(236, Math.max(140, width - margin * 2));
-        const rowH = 30;
+        const rowH = 28;
         const sepSpace = 9;
-        const padX = 6;
-        const padY = 6;
+        const padX = 2;
+        const padY = 2;
         const rows = [];
         let contentH = padY * 2;
         let index = 0;
@@ -299,12 +302,12 @@ function createMenu(env) {
                 h: panelH,
                 px: padX,
                 py: padY,
-                radius: 10,
-                fill: "surface-2",
+                radius: 6,
+                fill: "surface-1",
                 border: "border-base",
                 borderWidth: 1,
-                clip: 10,
-                role: "group",
+                clip: 6,
+                role: "menu",
                 label: page.title || "",
                 onPress: view.Handler(() => {}),
             },
