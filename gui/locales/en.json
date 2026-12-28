@@ -197,6 +197,10 @@
   "settings.rigidDrag.description": "Follow the pointer immediately instead of springing after it.",
   "settings.flightTilt.title": "Tilt in flight",
   "settings.flightTilt.description": "Lean into a throw while flying through the window.",
+  "settings.petShadow.title": "Pet shadow",
+  "settings.petShadow.description": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged.",
+  "settings.petShadow.blob": "Blob shadow",
+  "settings.petShadow.drop": "Drop shadow",
   "settings.throwPower.title": "Throw power",
   "settings.throwPower.description": "How far a flick sends the pet flying (0.4–2.0).",
 

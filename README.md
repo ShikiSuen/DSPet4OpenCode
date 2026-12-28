@@ -167,6 +167,7 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `throwPower` | `1.0` | 拋擲力度（0.4–2.0） |
 | `rigidDrag` | `false` | 硬拖曳（不使用彈簧） |
 | `flightTilt` | `true` | 飛行傾斜 |
+| `petShadow` | `blob` | 視窗內（非 singleton）寵物陰影：`blob` 為腳下團影（d116001 樣式），`drop` 為 alpha 剪影投影（需要宿主 contract 1.24 才生效）；不影響訊息氣泡陰影 |
 
 `opencode.json` 的插件 `options` 也可覆寫上述欄位（例如 `{ "binary": "...", "size": 360, "aiWhisper": false }`），第一次啟動時合併進設定。
 

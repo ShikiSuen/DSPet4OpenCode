@@ -197,6 +197,10 @@
   "settings.rigidDrag.description": "拖曳時立即貼齊游標，不使用彈簧跟隨。",
   "settings.flightTilt.title": "飛行傾斜",
   "settings.flightTilt.description": "被丟出去時身體跟著飛行方向傾斜。",
+  "settings.petShadow.title": "寵物陰影",
+  "settings.petShadow.description": "OpenCode 視窗內寵物的陰影樣式；訊息氣泡的陰影不受影響。",
+  "settings.petShadow.blob": "團影",
+  "settings.petShadow.drop": "投影",
   "settings.throwPower.title": "拋擲力度",
   "settings.throwPower.description": "甩出去時飛得多遠（0.4–2.0）。",
 

@@ -197,6 +197,10 @@
   "settings.rigidDrag.description": "拖拽时立即贴齐光标，不使用弹簧跟随。",
   "settings.flightTilt.title": "飞行倾斜",
   "settings.flightTilt.description": "被丢出去时身体跟着飞行方向倾斜。",
+  "settings.petShadow.title": "宠物阴影",
+  "settings.petShadow.description": "OpenCode 窗口内宠物的阴影样式；消息气泡的阴影不受影响。",
+  "settings.petShadow.blob": "团影",
+  "settings.petShadow.drop": "投影",
   "settings.throwPower.title": "抛掷力度",
   "settings.throwPower.description": "甩出去时飞得多远（0.4–2.0）。",
 

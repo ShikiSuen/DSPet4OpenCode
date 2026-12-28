@@ -148,6 +148,10 @@ function createSettings(env) {
             { value: "bottom-left", label: t("settings.corner.bottomLeft") },
             { value: "bottom-right", label: t("settings.corner.bottomRight") },
         ];
+        const petShadowOptions = [
+            { value: "blob", label: t("settings.petShadow.blob") },
+            { value: "drop", label: t("settings.petShadow.drop") },
+        ];
 
         const general = ui.settingsList({ key: "dspet-list-general", title: t("settings.section.general") }, [
             switchRow("dspet-visible", "settings.visible.title", "settings.visible.description", "visible"),
@@ -206,6 +210,19 @@ function createSettings(env) {
             switchRow("dspet-sound", "settings.sound.title", "settings.sound.description", "sound"),
             switchRow("dspet-rigid-drag", "settings.rigidDrag.title", "settings.rigidDrag.description", "rigidDrag"),
             switchRow("dspet-flight-tilt", "settings.flightTilt.title", "settings.flightTilt.description", "flightTilt"),
+            ui.settingsRow(
+                { id: "dspet-pet-shadow", title: t("settings.petShadow.title"), description: t("settings.petShadow.description") },
+                ui.box({ key: "dspet-pet-shadow-select", w: 180 }, [
+                    ui.select({
+                        key: "dspet-pet-shadow-control",
+                        value: cfg.petShadow,
+                        options: petShadowOptions,
+                        onChange: view.Handler((ev) => {
+                            if (typeof ev.value === "string") set({ petShadow: ev.value });
+                        }),
+                    }),
+                ])
+            ),
             sliderRow("dspet-throw-power", "settings.throwPower.title", "settings.throwPower.description", "throwPower", 0.4, 2.0, 0.1, true)
         );
         const appearance = ui.settingsList({ key: "dspet-list-appearance", title: t("settings.section.appearance") }, appearanceRows);

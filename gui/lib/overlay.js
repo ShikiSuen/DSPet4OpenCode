@@ -186,11 +186,18 @@ function createOverlay(env) {
         return typeof env.desktopWindowMode === "function" && env.desktopWindowMode() === true;
     }
 
+    function petShadowStyle() {
+        const state = env.getState();
+        return state && state.config && state.config.petShadow === "drop" ? "drop" : "blob";
+    }
+
     function mediaShadow() {
         // Contract 1.24 hosts cast `shadow` on ui.image/ui.video from the media's rendered
         // alpha silhouette. Older hosts apply the generic box shadow to the whole node rect,
         // which draws a grey slab around a transparent pet, so omit it there.
-        return !desktopMode() && env.hostSupportsMediaShadow === true ? "floating" : undefined;
+        return !desktopMode() && petShadowStyle() === "drop" && env.hostSupportsMediaShadow === true
+            ? "floating"
+            : undefined;
     }
 
     function previewFile() {
@@ -401,6 +408,36 @@ function createOverlay(env) {
                 event: { phase: "drag_up", dx: releaseDx, dy: releaseDy, cancelled: ev.cancelled === true },
             });
         }
+    }
+
+    function petShadowNode(pet, width, height) {
+        if (desktopMode() || width <= 0 || height <= 0) return null;
+        const x = clamp(pet.x, 0, Math.max(0, width - pet.w));
+        const y = clamp(pet.y, 0, Math.max(0, height - pet.h));
+        return ui.canvas({
+            key: "dspet-pet-shadow-" + pet.id,
+            pin: { left: x + pet.w * 0.18, top: y + pet.h * 0.8 },
+            w: pet.w * 0.64,
+            h: pet.h * 0.16,
+            viewBox: [100, 100],
+            shapes: [
+                {
+                    kind: "circle",
+                    center: [50, 50],
+                    radius: 50,
+                    gradient: {
+                        kind: "radial",
+                        center: [50, 50],
+                        radius: 50,
+                        stops: [
+                            { offset: 0, color: "#00000059" },
+                            { offset: 0.55, color: "#00000033" },
+                            { offset: 1, color: "#00000000" },
+                        ],
+                    },
+                },
+            ],
+        });
     }
 
     function petNode(view, pet, width, height) {
@@ -840,6 +877,12 @@ function createOverlay(env) {
                 for (const pet of pets) {
                     const node = bubbleNode(pet, state, vw, vh);
                     if (node) layers.push(node);
+                }
+                if (!desktop && state.config.petShadow !== "drop") {
+                    for (const pet of pets) {
+                        const shadow = petShadowNode(pet, vw, vh);
+                        if (shadow) layers.push(shadow);
+                    }
                 }
                 for (const pet of pets) {
                     layers.push(petNode(view, pet, vw, vh));

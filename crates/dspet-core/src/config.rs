@@ -34,6 +34,15 @@ impl Corner {
     }
 }
 
+/// Shadow style for the in-window (non-singleton) pet. Bubbles keep their own elevation.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PetShadow {
+    #[default]
+    Blob,
+    Drop,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
@@ -99,6 +108,8 @@ pub struct Config {
     pub rigid_drag: bool,
     /// Tilt the pet while it flies through the air.
     pub flight_tilt: bool,
+    /// Shadow style for the in-window (non-singleton) pet.
+    pub pet_shadow: PetShadow,
 }
 
 /// Every macOS build defaults to WebP.
@@ -149,6 +160,7 @@ impl Default for Config {
             throw_power: 1.0,
             rigid_drag: false,
             flight_tilt: true,
+            pet_shadow: PetShadow::Blob,
         }
     }
 }
@@ -275,6 +287,17 @@ mod tests {
         // architecture-dependent default.
         let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
         assert_eq!(legacy.macos_webp, default.macos_webp);
+    }
+
+    #[test]
+    fn pet_shadow_defaults_to_blob_and_accepts_drop() {
+        let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
+        assert_eq!(legacy.pet_shadow, PetShadow::Blob);
+        let mut c = Config::default();
+        c.apply_patch(&serde_json::json!({"petShadow": "drop"}));
+        assert_eq!(c.pet_shadow, PetShadow::Drop);
+        c.apply_patch(&serde_json::json!({"petShadow": "blob"}));
+        assert_eq!(c.pet_shadow, PetShadow::Blob);
     }
 
     #[test]
