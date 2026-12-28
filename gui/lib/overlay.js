@@ -863,12 +863,21 @@ function createOverlay(env) {
         // version so loading/failure fallbacks can redraw.
         const useVideo = videoMode();
         if (!useVideo) releaseVideoClips();
+        const desktop =
+            desktopMode();
         const desktopLocal =
-            desktopMode() && typeof env.desktopPetLocal === "function" ? env.desktopPetLocal() : null;
+            desktop && typeof env.desktopPetLocal === "function" ? env.desktopPetLocal() : null;
+        const desktopRotate =
+            desktop && typeof env.desktopPetRotate === "function" ? env.desktopPetRotate() : null;
         const pets = state.pets.map((pet, index) => {
             const positioned =
-                desktopLocal && index === 0
-                    ? Object.assign({}, pet, { x: desktopLocal.x, y: desktopLocal.y })
+                desktop && index === 0
+                    ? Object.assign(
+                          {},
+                          pet,
+                          desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null,
+                          desktopRotate != null ? { rotate: desktopRotate } : null
+                      )
                     : pet;
             if (useVideo) {
                 const clip = ensureClip(positioned);
@@ -894,12 +903,12 @@ function createOverlay(env) {
         const menuVersion = env.menuChanged && typeof env.menuChanged.Version === "function" ? env.menuChanged.Version() : 0;
         const uiVersion = env.uiChanged && typeof env.uiChanged.Version === "function" ? env.uiChanged.Version() : 0;
         const desktopLocalKey = desktopLocal ? desktopLocal.x + "," + desktopLocal.y : "";
+        const desktopRotateKey = desktopRotate != null ? desktopRotate.toFixed(2) : "";
         return view.Memo(
             "dspet-overlay",
-            state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey + ":m" + menuVersion + ":u" + uiVersion + ":d" + desktopLocalKey,
+            state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey + ":m" + menuVersion + ":u" + uiVersion + ":d" + desktopLocalKey + ":r" + desktopRotateKey,
             () => {
                 const layers = [];
-                const desktop = desktopMode();
                 for (const pet of pets) {
                     const node = bubbleNode(pet, state, vw, vh);
                     if (node) layers.push(node);

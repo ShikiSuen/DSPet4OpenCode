@@ -179,6 +179,10 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         desktopWindowMode: () => desktopWindowActive(),
         desktopPetLocal: () => (desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null),
+        desktopPetRotate: () =>
+            desktopDragging && desktopDragSim && Number.isFinite(desktopDragSim.rotate)
+                ? desktopDragSim.rotate
+                : null,
         desktopEngineViewport: () => desktopEngineViewport(),
         beginDesktopDrag: (x, y) => beginDesktopDrag(x, y),
         desktopDragMove: (dx, dy) => desktopDragMove(dx, dy),
@@ -338,6 +342,7 @@ module.exports = plugin.defineWindow((ctx) => {
             y: origin.y,
             vx: 0,
             vy: 0,
+            rotate: pet && Number.isFinite(pet.rotate) ? pet.rotate : 0,
             targetX: origin.x,
             targetY: origin.y,
             lastAt: now,
@@ -369,8 +374,16 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!Number.isFinite(dt) || dt < 0) dt = 0;
         if (dt > 0.05) dt = 0.05;
         const cfg = state && state.config ? state.config : null;
+        const reduced = !!(cfg && cfg.reducedMotion);
         const rigid = !!(cfg && (cfg.rigidDrag || cfg.reducedMotion));
         if (rigid) {
+            if (dt > 0) {
+                const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.02)));
+                const sub = dt / steps;
+                for (let i = 0; i < steps; i++) {
+                    sim.rotate += (0 - sim.rotate) * Math.min(sub * 12, 1);
+                }
+            }
             sim.x = targetX;
             sim.y = targetY;
             sim.vx = 0;
@@ -385,6 +398,9 @@ module.exports = plugin.defineWindow((ctx) => {
                 sim.vy += ay * sub;
                 sim.x += sim.vx * sub;
                 sim.y += sim.vy * sub;
+                // Match the engine's dragging tilt: spring horizontal velocity, not pointer speed.
+                const targetRot = reduced ? 0 : clampNumber(sim.vx / 95, -7, 7);
+                sim.rotate += (targetRot - sim.rotate) * Math.min(sub * 12, 1);
             }
         }
         sim.targetX = targetX;
@@ -409,7 +425,7 @@ module.exports = plugin.defineWindow((ctx) => {
         );
         const lagX = clampNumber(targetX - sim.x, Math.min(minLagX, maxLagX), Math.max(minLagX, maxLagX));
         const lagY = clampNumber(targetY - sim.y, Math.min(minLagY, maxLagY), Math.max(minLagY, maxLagY));
-        return { x: targetX - lagX, y: targetY - lagY };
+        return { x: targetX - lagX, y: targetY - lagY, rotate: sim.rotate };
     }
 
     function applyDesktopDragVisual(visual) {
@@ -446,21 +462,32 @@ module.exports = plugin.defineWindow((ctx) => {
         // inside the window so vertical/horizontal drags still reach the whole work area.
         const nextLocalX = clampNumber(sx - winX, 0, Math.max(0, desktopWindowSize.width - petW));
         const nextLocalY = clampNumber(sy - winY, 0, Math.max(0, desktopWindowSize.height - petH));
+        let localChanged = false;
         if (nextLocalX !== desktopLocal.x || nextLocalY !== desktopLocal.y) {
             desktopLocal = { x: nextLocalX, y: nextLocalY };
-            try {
-                uiChanged.Fire();
-            } catch {}
+            localChanged = true;
         }
+        return localChanged;
     }
 
     function desktopDragMove(dx, dy) {
         if (!desktopDragging || !desktopDragOrigin || !desktopDragSim) return false;
         const delta = desktopDragCumulative(dx, dy);
+        const prevRotate = desktopDragSim.rotate;
         const visual = desktopDragAdvance(delta);
         if (!visual) return false;
         desktopDragVisual = visual;
-        applyDesktopDragVisual(visual);
+        const localChanged = applyDesktopDragVisual(visual);
+        // Re-render only when the visible tilt (or local offset) moved; keeps the held drag's tree
+        // keyed while letting the sprite tilt with the spring velocity like non-singleton pets.
+        if (
+            localChanged ||
+            Math.abs((visual.rotate || 0) - (prevRotate || 0)) > 0.02
+        ) {
+            try {
+                uiChanged.Fire();
+            } catch {}
+        }
         return true;
     }
 
@@ -474,7 +501,12 @@ module.exports = plugin.defineWindow((ctx) => {
         const delta = desktopDragCumulative(dx, dy);
         const visual = desktopDragAdvance(delta) || desktopDragVisual || { x: origin.x, y: origin.y };
         desktopDragVisual = visual;
-        applyDesktopDragVisual(visual);
+        const localChanged = applyDesktopDragVisual(visual);
+        if (localChanged) {
+            try {
+                uiChanged.Fire();
+            } catch {}
+        }
         let vx = 0;
         let vy = 0;
         const now = Date.now();
