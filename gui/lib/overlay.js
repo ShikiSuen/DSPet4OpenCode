@@ -111,12 +111,19 @@ function createOverlay(env) {
     }
 
     function ensureClip(pet) {
+        const rate = typeof env.videoRate === "function" ? env.videoRate() : 2;
         const current = clips.get(pet.id);
-        if (current && current.token === pet.animToken && current.file === pet.file) return current;
+        if (current && current.token === pet.animToken && current.file === pet.file) {
+            if (current.rate !== rate) {
+                if (typeof env.setVideoRate === "function") env.setVideoRate(current.handle, rate);
+                current.rate = rate;
+            }
+            return current;
+        }
         if (current) releaseClip(pet.id);
         const handle = env.openVideo(pet.file);
         if (handle == null) return null;
-        const next = { token: pet.animToken, file: pet.file, handle };
+        const next = { token: pet.animToken, file: pet.file, handle, rate };
         clips.set(pet.id, next);
         return next;
     }

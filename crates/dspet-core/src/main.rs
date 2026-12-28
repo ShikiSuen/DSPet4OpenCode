@@ -219,6 +219,7 @@ fn run_demo(args: &[String]) -> Result<(), String> {
                 scale: Some(1.0),
             }),
             reduced_motion: Some(false),
+            platform: None,
             options: None,
         },
         now,

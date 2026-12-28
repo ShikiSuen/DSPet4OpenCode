@@ -14,7 +14,6 @@ const { createMenu } = require("./lib/menu");
 
 const VERSION = "0.1.0";
 const REASONING_PREFIX_CHARS = 100;
-const VIDEO_PLAYBACK_RATE = 2;
 
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
@@ -155,12 +154,19 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         platform: platformId,
         useVideo: () => useMovVideo(),
+        videoRate: () => movPlaybackRate(),
+        setVideoRate: (handle, rate) => {
+            if (!Video || handle == null || typeof Video.SetRate !== "function") return;
+            try {
+                Video.SetRate(handle, rate);
+            } catch {}
+        },
         openVideo: (file) => {
             if (!Video) return null;
             try {
                 const handle = Video.Open(file, { playing: true, muted: true, loop: true });
                 if (handle != null && typeof Video.SetRate === "function") {
-                    Video.SetRate(handle, VIDEO_PLAYBACK_RATE);
+                    Video.SetRate(handle, movPlaybackRate());
                 }
                 return handle;
             } catch {
@@ -188,6 +194,11 @@ module.exports = plugin.defineWindow((ctx) => {
         if (platformId !== "macos") return false;
         const cfg = state && state.config;
         return !(cfg && cfg.macosWebp === true);
+    }
+
+    function movPlaybackRate() {
+        const cfg = state && state.config;
+        return cfg && cfg.macosMov2x === false ? 1 : 2;
     }
 
     function send(command) {
@@ -727,11 +738,18 @@ module.exports = plugin.defineWindow((ctx) => {
             { id: "dspet-dataDir", title: t("settings.dataDir.title"), keywords: "data folder json config notes todos" },
         ];
         if (platformId === "macos") {
-            entries.push({
-                id: "dspet-macos-webp",
-                title: t("settings.macosWebp.title"),
-                keywords: "webp mov video hevc animation performance intel apple silicon",
-            });
+            entries.push(
+                {
+                    id: "dspet-macos-webp",
+                    title: t("settings.macosWebp.title"),
+                    keywords: "webp mov video hevc animation performance intel apple silicon",
+                },
+                {
+                    id: "dspet-macos-mov-2x",
+                    title: t("settings.macosMov2x.title"),
+                    keywords: "mov video 2x speed fast 48fps animation",
+                }
+            );
         }
         add(
             ctx.AddSettingsPage({
@@ -772,6 +790,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 scale: 1,
             },
             reducedMotion: safeCall(() => App.ReducedMotion(), false) === true,
+            platform: platformId,
             options: ctx.options && typeof ctx.options === "object" ? ctx.options : {},
         };
     }

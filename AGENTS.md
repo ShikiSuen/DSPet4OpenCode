@@ -26,7 +26,7 @@ DSPet 是 **OpenCode Desktop 專用的鯨魚娘（whale-maid）寵物 addon**：
 cargo fmt --all -- --check
 cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace                 # 目前 34 lib + 1 CLI 整合測試 = 35
+cargo test --workspace                 # 目前 37 lib + 1 CLI 整合測試 = 38
 cargo build -p dspet-core              # debug binary
 cargo build --release -p dspet-core    # release binary（約 700 KB）
 target/debug/dspet-core demo --locale zht --width 1400 --height 900
@@ -109,7 +109,7 @@ crates/dspet-core/src/main.rs   stdio reader thread + timeout 迴圈
     GUI 已訂閱 `session.reasoning.` 前綴，會收到 `session.reasoning.delta`；`onSessionEvent` 以 `assistantMessageID:ordinal` 分組累積、摺疊空白並只留前 100 字（超過加 `…`），透過 `work` 命令的 `reasoning` 欄位送給引擎。`session.text.delta` 仍不訂閱。Reasoning block 結束、工具開始、路由切換、`workSync` 關閉都要清掉 `reasoning` 狀態。Rust 只在 `WorkStatus::Thinking` 使用 `WorkState.reasoning` 當 persistent 氣泡文字；更新 reasoning 只換氣泡（`update_work_bubble`），不可呼叫 `enter_work_loop` 重播工作動畫。
 
 13. **動畫格式：macOS MOV ×2 + 其他平台 WebP ×2；不是 AVIF**
-    `gui/assets/anim/*.mov` 是 640×360／24 fps 的 HEVC-with-Alpha，macOS 透過 `ui.video` + `Video.SetRate(handle, 2)` 以 2×（等效 48 fps）播放；`gui/assets/anim/*.webp` 是同解析度、每 4 幀抽 1 幀（6 fps 取樣）、以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback，非 macOS 透過 `ui.image` 播放。catalog 的 `durationMs`（以及 `moveParams.leadSec`／`tailSec`）都已依 2× 縮半，`fps` 為 48、`webpFps` 為 12。分流由 `env.useVideo()` 決定：只有 `App.Platform === "macos"` 且 `config.macosWebp !== true` 才走 MOV（macOS 設定頁的 `macosWebp` 開關；Rust 在**所有 macOS** 預設 true 因為目前 OpenCode 即時視窗用 NV12 播放影片、沒有 alpha，MOV 會黑底；其他平台固定 WebP）；WebP 路徑來自 catalog 的 `webp` 欄位（找不到則把 `.mov` 改成 `.webp`）。`assets/preview/idle_breathe.webp` 只做對話框插圖與 macOS 影片載入 poster。**不要用 headless 截圖判定 macOS 即時影片透明**：headless 走 `AVAssetReader` BGRA 會保留 alpha，即時視窗走 `AVPlayerItemVideoOutput` NV12 沒有 alpha、MOV 會黑底；近期預設維持 WebP，等宿主播放器修正 HEVC alpha 後再考慮把 Apple silicon 預設改回 MOV。Rune `ui.image` 的動畫解碼只支援 GIF／WebP／APNG（AVIF 只支援 still、`avis` 序列會被拒絕；JXL 動畫只畫第一幀），所以不要改回 AVIF。
+    `gui/assets/anim/*.mov` 是 640×360／24 fps 的 HEVC-with-Alpha，macOS 透過 `ui.video` + `Video.SetRate(handle, 2)` 以 2×（等效 48 fps）播放；`gui/assets/anim/*.webp` 是同解析度、每 4 幀抽 1 幀（6 fps 取樣）、以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback，非 macOS 透過 `ui.image` 播放。catalog 的 `durationMs`（以及 `moveParams.leadSec`／`tailSec`）都已依 2× 縮半，`fps` 為 48、`webpFps` 為 12。分流由 `env.useVideo()` 決定：只有 `App.Platform === "macos"` 且 `config.macosWebp !== true` 才走 MOV（macOS 設定頁的 `macosWebp` 開關；Rust 在**所有 macOS** 預設 true 因為目前 OpenCode 即時視窗用 NV12 播放影片、沒有 alpha，MOV 會黑底；其他平台固定 WebP）；MOV 的 `macosMov2x` 開關（預設 true，只影響 MOV）控制 `Video.SetRate(1|2)`，Rust 依 `hello.platform` + `macosWebp` + `macosMov2x` 決定動畫有效時長倍率（1× MOV 時 catalog 的 2× 時長還原成 2 倍、`leadSec`／`tailSec` 同步乘 2；WebP 永遠維持 2× 封裝不受影響）；WebP 路徑來自 catalog 的 `webp` 欄位（找不到則把 `.mov` 改成 `.webp`）。`assets/preview/idle_breathe.webp` 只做對話框插圖與 macOS 影片載入 poster。**不要用 headless 截圖判定 macOS 即時影片透明**：headless 走 `AVAssetReader` BGRA 會保留 alpha，即時視窗走 `AVPlayerItemVideoOutput` NV12 沒有 alpha、MOV 會黑底；近期預設維持 WebP，等宿主播放器修正 HEVC alpha 後再考慮把 Apple silicon 預設改回 MOV。Rune `ui.image` 的動畫解碼只支援 GIF／WebP／APNG（AVIF 只支援 still、`avis` 序列會被拒絕；JXL 動畫只畫第一幀），所以不要改回 AVIF。
 
 14. **繁簡／英文三套 catalog 必須同 key**
     `gui/locales/en.json`、`zht.json`、`zh.json` 的 key 集合必須完全相同。新增 UI 字串要同時補三語；`t()` 找不到 key 會退回英文。宿主語言 id 是 `en`／`zh`／`zht`，引擎送到 `hello.locale` 的則是 BCP47 tag（`zh-Hant`／`zh-Hans`）；`content::Lang::resolve` 兩者都吃。

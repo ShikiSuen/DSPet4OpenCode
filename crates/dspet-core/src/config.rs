@@ -87,6 +87,10 @@ pub struct Config {
     /// Defaults to true on every Mac because current OpenCode Desktop video
     /// output drops the HEVC alpha plane; users on a fixed host can opt out.
     pub macos_webp: bool,
+    /// Play HEVC MOV animations at 2× (48 fps effective). Only affects the
+    /// macOS MOV path; WebP assets are already authored with 2× timing and are
+    /// unaffected.
+    pub macos_mov_2x: bool,
     /// Scale applied to throw velocity (0.4..=2.0).
     pub throw_power: f64,
     /// Use a stiff, immediate drag follow instead of a spring.
@@ -138,6 +142,7 @@ impl Default for Config {
             language: "auto".to_owned(),
             show_name_on_hover: true,
             macos_webp: default_macos_webp(),
+            macos_mov_2x: true,
             throw_power: 1.0,
             rigid_drag: false,
             flight_tilt: true,

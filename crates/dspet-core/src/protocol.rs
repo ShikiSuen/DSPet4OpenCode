@@ -38,6 +38,8 @@ pub enum Command {
         #[serde(default)]
         reduced_motion: Option<bool>,
         #[serde(default)]
+        platform: Option<String>,
+        #[serde(default)]
         options: Option<Value>,
     },
     Viewport {

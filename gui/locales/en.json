@@ -182,6 +182,8 @@
   "settings.reducedMotion.description": "Instant drags, no roaming or flight tilt.",
   "settings.macosWebp.title": "Use WebP animations on macOS",
   "settings.macosWebp.description": "Use the lower-overhead WebP fallback instead of HEVC video. Recommended on all Macs: current OpenCode builds render HEVC video with a black background.",
+  "settings.macosMov2x.title": "Double-speed MOV playback (2×)",
+  "settings.macosMov2x.description": "Play HEVC MOV animations at 2× (48 fps effective). Only applies when WebP animations are off; WebP playback is unchanged.",
   "settings.showName.title": "Show name on hover",
   "settings.showName.description": "Show a little name tag while the pointer is over the pet.",
   "settings.sound.title": "Click sound",

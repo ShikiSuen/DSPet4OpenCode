@@ -230,6 +230,7 @@ pub struct Engine {
     tz_offset_min: i32,
     hour: u32,
     locale: String,
+    platform: String,
     lang: Lang,
     rng: Rng,
     pets: Vec<Pet>,
@@ -322,6 +323,7 @@ impl Engine {
             tz_offset_min: 0,
             hour: 12,
             locale: "en".to_owned(),
+            platform: String::new(),
             lang,
             rng: Rng::new(seed),
             pets: Vec::new(),
@@ -461,7 +463,7 @@ impl Engine {
             let (hx, hy) = self.home_for(index, w, h);
             let name = self.pet_name(index);
             let idle = self.catalog.idle().to_owned();
-            let duration = self.catalog.duration_ms(&idle).unwrap_or(1000);
+            let duration = self.anim_duration_ms(&idle).unwrap_or(1000);
             let next_decision = now + self.rng.range_f64(20_000.0, 44_000.0) as u64;
             self.pets.push(Pet {
                 id: if index == 0 {
@@ -559,7 +561,7 @@ impl Engine {
                 continue;
             }
             let idle = self.catalog.idle().to_owned();
-            let dur = self.catalog.duration_ms(&idle).unwrap_or(1000);
+            let dur = self.anim_duration_ms(&idle).unwrap_or(1000);
             let pet = &mut self.pets[index];
             pet.x = hx;
             pet.y = hy;
@@ -629,11 +631,31 @@ impl Engine {
     // Animation & mode helpers
     // ---------------------------------------------------------------------
 
+    fn uses_mov_playback(&self) -> bool {
+        self.platform == "macos" && !self.config.macos_webp
+    }
+
+    /// Catalog clip durations target 2× MOV / WebP playback. When the user
+    /// disables 2× on the macOS MOV path, the engine must run on 1× timings.
+    fn playback_factor(&self) -> u64 {
+        if self.uses_mov_playback() && !self.config.macos_mov_2x {
+            2
+        } else {
+            1
+        }
+    }
+
+    fn anim_duration_ms(&self, anim: &str) -> Option<u64> {
+        self.catalog
+            .duration_ms(anim)
+            .map(|d| d.saturating_mul(self.playback_factor()))
+    }
+
     fn start_anim(&mut self, idx: usize, anim: &str, now: u64) -> bool {
-        let Some(def) = self.catalog.animation(anim) else {
+        if self.catalog.animation(anim).is_none() {
             return false;
-        };
-        let duration = def.duration_ms.max(250);
+        }
+        let duration = self.anim_duration_ms(anim).unwrap_or(250).max(250);
         let pet = &mut self.pets[idx];
         pet.anim = anim.to_owned();
         pet.anim_token += 1;
@@ -784,6 +806,7 @@ impl Engine {
                 tz_offset_min,
                 window,
                 reduced_motion,
+                platform,
                 options,
             } => {
                 let t = hello_now.unwrap_or(now);
@@ -800,6 +823,9 @@ impl Engine {
                 }
                 if let Some(loc) = locale {
                     self.locale = loc;
+                }
+                if let Some(p) = platform {
+                    self.platform = p.trim().to_ascii_lowercase();
                 }
                 if let Some(rm) = reduced_motion {
                     self.config.reduced_motion = rm;
@@ -1357,16 +1383,13 @@ impl Engine {
             return;
         }
         let drag_anim = self.catalog.drag().to_owned();
+        let drag_duration = self.anim_duration_ms(&drag_anim).unwrap_or(1000).max(250);
         let pet = &mut self.pets[idx];
         pet.mode = Mode::Thrown { vel: [vx, vy] };
-        pet.anim = drag_anim.clone();
+        pet.anim = drag_anim;
         pet.anim_token += 1;
         pet.anim_started = now;
-        pet.anim_duration = self
-            .catalog
-            .duration_ms(&drag_anim)
-            .unwrap_or(1000)
-            .max(250);
+        pet.anim_duration = drag_duration;
         pet.impact_until = 0;
         pet.impact_cooldown_until = now + 140;
         if self.config.flight_tilt && !self.config.reduced_motion {
@@ -1529,8 +1552,8 @@ impl Engine {
             if now >= self.pets[idx].impact_cooldown_until && self.pets[idx].impact_until == 0 {
                 let pool = self.catalog.pools.impacts.clone();
                 if let Some(anim) = self.rng.pick_owned(&pool, None) {
-                    if let Some(def) = self.catalog.animation(&anim) {
-                        let dur = def.duration_ms.max(250);
+                    if self.catalog.animation(&anim).is_some() {
+                        let dur = self.anim_duration_ms(&anim).unwrap_or(250).max(250);
                         let pet = &mut self.pets[idx];
                         pet.anim = anim.clone();
                         pet.anim_token += 1;
@@ -1551,16 +1574,13 @@ impl Engine {
         }
         if anim_change_needed && self.pets[idx].impact_until == 0 {
             let drag_anim = self.catalog.drag().to_owned();
+            let drag_duration = self.anim_duration_ms(&drag_anim).unwrap_or(1000).max(250);
             let pet = &mut self.pets[idx];
             if pet.anim != drag_anim {
-                pet.anim = drag_anim.clone();
+                pet.anim = drag_anim;
                 pet.anim_token += 1;
                 pet.anim_started = now;
-                pet.anim_duration = self
-                    .catalog
-                    .duration_ms(&drag_anim)
-                    .unwrap_or(1000)
-                    .max(250);
+                pet.anim_duration = drag_duration;
                 self.play_count += 1;
                 self.dirty = true;
             }
@@ -2167,10 +2187,11 @@ impl Engine {
         }
         let pool = self.catalog.pools.moves.clone();
         let anim = self.pick_anim(&pool, "move_crab_walk");
-        let duration = self.catalog.duration_ms(&anim).unwrap_or(10_000).max(1000);
+        let factor = self.playback_factor() as f64;
+        let duration = self.anim_duration_ms(&anim).unwrap_or(10_000).max(1000);
         let params = self.catalog.move_params(&anim);
-        let lead = ((params.lead_sec * 1000.0) as u64).min(duration / 2);
-        let tail = ((params.tail_sec * 1000.0) as u64).min(duration / 2);
+        let lead = ((params.lead_sec * factor * 1000.0) as u64).min(duration / 2);
+        let tail = ((params.tail_sec * factor * 1000.0) as u64).min(duration / 2);
         let (lead, tail) = if lead + tail + 200 > duration {
             (duration / 6, duration / 6)
         } else {
@@ -3157,6 +3178,7 @@ mod tests {
                     scale: Some(1.0),
                 }),
                 reduced_motion: Some(false),
+                platform: Some("macos".into()),
                 options: None,
             },
             now,
@@ -3480,6 +3502,76 @@ mod tests {
             snap.pets[0].bubble.as_ref().unwrap().text,
             content::work_bubble(engine.lang(), "thinking", None)
         );
+    }
+
+    #[test]
+    fn macos_mov_speed_toggle_scales_animation_timing() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+
+        let mut cfg = engine.config().clone();
+        cfg.macos_webp = false;
+        cfg.macos_mov_2x = false;
+        cfg.auto_roam = false;
+        cfg.random_actions = false;
+        engine.handle_command(Command::SetConfig { config: cfg }, t);
+        engine.tick(t);
+        engine.handle_command(
+            Command::Action {
+                pet_id: Some("main".into()),
+                action: "play".into(),
+                value: Some(json!("click_wave")),
+            },
+            t + 100,
+        );
+        engine.tick(t + 100);
+        assert_eq!(engine.snapshot().pets[0].anim, "click_wave");
+        // 1x MOV: catalog's half-length duration doubles to ~10.04 s.
+        engine.tick(t + 6_000);
+        assert_eq!(engine.snapshot().pets[0].behavior, "acting");
+        engine.tick(t + 10_500);
+        assert_eq!(engine.snapshot().pets[0].behavior, "idle");
+
+        // 2x MOV finishes in the catalog's half-length (~5.02 s).
+        let mut cfg = engine.config().clone();
+        cfg.macos_mov_2x = true;
+        let t2 = t + 11_000;
+        engine.handle_command(Command::SetConfig { config: cfg }, t2);
+        engine.tick(t2);
+        engine.handle_command(
+            Command::Action {
+                pet_id: Some("main".into()),
+                action: "play".into(),
+                value: Some(json!("click_wave")),
+            },
+            t2 + 100,
+        );
+        engine.tick(t2 + 100);
+        engine.tick(t2 + 5_500);
+        assert_eq!(engine.snapshot().pets[0].behavior, "idle");
+
+        // WebP stays on its authored 2x timing even with macosMov2x off.
+        let mut cfg = engine.config().clone();
+        cfg.macos_webp = true;
+        cfg.macos_mov_2x = false;
+        let t3 = t2 + 6_000;
+        engine.handle_command(Command::SetConfig { config: cfg }, t3);
+        engine.tick(t3);
+        engine.handle_command(
+            Command::Action {
+                pet_id: Some("main".into()),
+                action: "play".into(),
+                value: Some(json!("click_wave")),
+            },
+            t3 + 100,
+        );
+        engine.tick(t3 + 100);
+        engine.tick(t3 + 5_500);
+        assert_eq!(engine.snapshot().pets[0].behavior, "idle");
     }
 
     #[test]
@@ -4152,6 +4244,7 @@ mod tests {
                     scale: Some(1.0),
                 }),
                 reduced_motion: Some(false),
+                platform: None,
                 options: None,
             },
             now,

@@ -196,7 +196,8 @@ function createSettings(env) {
         ];
         if (env.platform === "macos") {
             appearanceRows.push(
-                switchRow("dspet-macos-webp", "settings.macosWebp.title", "settings.macosWebp.description", "macosWebp")
+                switchRow("dspet-macos-webp", "settings.macosWebp.title", "settings.macosWebp.description", "macosWebp"),
+                switchRow("dspet-macos-mov-2x", "settings.macosMov2x.title", "settings.macosMov2x.description", "macosMov2x")
             );
         }
         appearanceRows.push(

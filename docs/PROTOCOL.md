@@ -12,7 +12,8 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 
 ```json
 {"type":"hello","now":1798397847562,"locale":"zh-Hant","hour":20,"tzOffsetMin":480,
- "window":{"width":1280,"height":800,"scale":2},"reducedMotion":false,"options":{}}
+ "window":{"width":1280,"height":800,"scale":2},"reducedMotion":false,
+ "platform":"macos","options":{}}
 ```
 
 引擎回傳：
@@ -31,7 +32,7 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 
 | type | 欄位 | 說明 |
 | --- | --- | --- |
-| `hello` | `now?`, `locale?`, `hour?`, `tzOffsetMin?`, `window? {width,height,scale?}`, `reducedMotion?`, `options?` | 初始化/重新同步；`options` 首次會合併進設定；第一次且可見時播放歡迎招呼 |
+| `hello` | `now?`, `locale?`, `hour?`, `tzOffsetMin?`, `window? {width,height,scale?}`, `reducedMotion?`, `platform?`, `options?` | 初始化/重新同步；`options` 首次會合併進設定；第一次且可見時播放歡迎招呼 |
 | `viewport` | `width`, `height`, `scale?` | 視窗尺寸改變；貼近角落的寵物跟著新角落，其餘夾回視窗內 |
 | `set_config` | `config`（完整 Config 物件） | 取代設定（會 sanitize、必要時重設位置、寫入 `config.json`） |
 | `patch_config` | `patch`（部分 Config） | 在現有設定上合併部分欄位（GUI 設定頁使用，避免連續操作互相覆蓋） |
@@ -163,7 +164,7 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
       }
     ],
-    "config": { "visible": true, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": true, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "sound": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "persona": "" },
+    "config": { "visible": true, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": true, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "sound": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "persona": "" },
     "todos": [
       { "id": "t-...", "text": "買牛奶", "done": false, "createdAt": 1798398000000, "dueAt": 1798400000000, "completedAt": null, "lastRemindedAt": null }
     ],
@@ -232,4 +233,4 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
 }
 ```
 
-`durationMs` 是 2× 播放後的有效長度（毫秒，約為原始 MOV 長度的一半）；`file` 是相對插件資料夾的 HEVC-alpha `.mov` 路徑（macOS 由 `Video.Open` 開 handle、`Video.SetRate(handle, 2)`、`ui.video` 播放）；`webp` 是同解析度（640×360）、6 fps 取樣後以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback（非 macOS 由 `ui.image` 播放）；`preview` 是相對插件資料夾的預覽圖，供對話框與 macOS 影片載入時使用 `Images.Load`。`fps` 是 MOV 等效播放率 48；`webpFps` 是 WebP 播放率 12。
+`durationMs` 是 2× 播放後的有效長度（毫秒，約為原始 MOV 長度的一半）；`file` 是相對插件資料夾的 HEVC-alpha `.mov` 路徑（macOS 由 `Video.Open` 開 handle、`Video.SetRate(handle, 2)`、`ui.video` 播放）；`webp` 是同解析度（640×360）、6 fps 取樣後以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback（非 macOS 由 `ui.image` 播放）；`preview` 是相對插件資料夾的預覽圖，供對話框與 macOS 影片載入時使用 `Images.Load`。`fps` 是 MOV 等效播放率 48；`webpFps` 是 WebP 播放率 12。`hello.platform` 用於引擎判斷是否走 macOS MOV 路徑；`config.macosMov2x=false` 只會把 macOS MOV 路徑的有效時長與移動參數還原成 1×，WebP 路徑不變。
