@@ -290,6 +290,8 @@ pub struct Engine {
     height: f64,
     now: u64,
     last_tick: u64,
+    next_physics_at: u64,
+    physics_step: u32,
     tz_offset_min: i32,
     hour: u32,
     locale: String,
@@ -383,6 +385,8 @@ impl Engine {
             height: DEFAULT_HEIGHT,
             now,
             last_tick: now,
+            next_physics_at: 0,
+            physics_step: 0,
             tz_offset_min: 0,
             hour: 12,
             locale: "en".to_owned(),
@@ -3041,6 +3045,29 @@ impl Engine {
             self.tick_pet(idx, now, dt);
         }
         self.tick_reminders(now);
+        let moving = self.pets.iter().any(|p| {
+            matches!(
+                p.mode,
+                Mode::Dragging { .. } | Mode::Thrown { .. } | Mode::Moving { .. }
+            )
+        });
+        if !moving {
+            self.next_physics_at = 0;
+            self.physics_step = 0;
+        } else if self.next_physics_at == 0 {
+            self.next_physics_at = now + 17;
+            self.physics_step = 1;
+        } else {
+            // 17, 17, 16 ms averages 16.667 ms (60 Hz) without drifting when a wake is late.
+            const STEPS: [u64; 3] = [17, 17, 16];
+            let step = STEPS[(self.physics_step % 3) as usize];
+            let mut next = self.next_physics_at + step;
+            while next <= now {
+                next += 16;
+            }
+            self.next_physics_at = next;
+            self.physics_step = self.physics_step.wrapping_add(1);
+        }
     }
 
     fn tick_pet(&mut self, idx: usize, now: u64, dt: f64) {
@@ -3150,7 +3177,12 @@ impl Engine {
         for pet in &self.pets {
             match pet.mode {
                 Mode::Dragging { .. } | Mode::Thrown { .. } | Mode::Moving { .. } => {
-                    add(now + FRAME_MS)
+                    let next = if self.next_physics_at == 0 {
+                        now + FRAME_MS
+                    } else {
+                        self.next_physics_at
+                    };
+                    add(next.max(now + 1));
                 }
                 Mode::Acting { .. } | Mode::SleepStart | Mode::SleepWake => add(pet.anim_end()),
                 Mode::Idle => add(pet.next_decision_at),
