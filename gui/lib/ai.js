@@ -4,6 +4,7 @@
 
 function createAi(deps) {
     const { Server, Sessions, Composer, Console } = deps;
+    const hiddenSessions = new Set();
 
     function activeDirectory() {
         try {
@@ -18,9 +19,14 @@ function createAi(deps) {
     }
 
     function hideSession(id) {
+        hiddenSessions.add(id);
         try {
             Sessions.SetOwner(id, { badge: "Pet", hideFromList: true });
         } catch {}
+    }
+
+    function forgetHiddenSession(id) {
+        hiddenSessions.delete(id);
     }
 
     function requestOptions(directory, timeout) {
@@ -239,12 +245,15 @@ function createAi(deps) {
         } catch (err) {
             return { id: request.id, ok: false, error: String((err && err.message) || err) };
         } finally {
-            if (id) await deleteSession(id, directory);
+            if (id) {
+                await deleteSession(id, directory);
+                forgetHiddenSession(id);
+            }
             Console.Log("DSPet AI request", request.id, request.kind, "finished");
         }
     }
 
-    return { ask };
+    return { ask, isHiddenSession: (id) => hiddenSessions.has(String(id || "")) };
 }
 
 module.exports = { createAi };

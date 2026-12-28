@@ -325,7 +325,175 @@ function createOverlay(env) {
         );
     }
 
-    function bubbleNode(pet, width, height) {
+    function workRowColor(row) {
+        switch (row.status) {
+            case "waiting":
+                return row.kind === "decision" ? "#ffffffff" : "status-warning";
+            case "working":
+            case "organizing":
+                return "accent";
+            case "thinking":
+                return "status-info";
+            case "success":
+                return "status-success";
+            case "error":
+                return "status-danger";
+            default:
+                return "accent";
+        }
+    }
+
+    function workVstackNode(pet, state, width, height) {
+        const bubble = pet.bubble;
+        const work = state && state.work;
+        if (!bubble || !work || !Array.isArray(work.rows) || work.rows.length === 0) return null;
+        if (bubble.kind !== "status" && bubble.kind !== "decision") return null;
+        const rows = work.rows.slice(0, 4);
+        const busyCount = typeof work.busyCount === "number" ? work.busyCount : 0;
+        const showFooter = busyCount > 4;
+        const maxBubbleByWindow = Math.max(140, Math.min(width - 16, 340));
+        const minW = Math.min(220, maxBubbleByWindow);
+        const bubbleW = clamp(pet.w * 1.35, minW, maxBubbleByWindow);
+        const padX = 12;
+        const padY = 9;
+        const innerW = Math.max(80, bubbleW - padX * 2);
+        const titleSize = 12;
+        const titleH = 16;
+        const bodySize = 11;
+        const bodyLineH = 15;
+        const rowGap = 5;
+        const sepH = 1;
+        const footerH = 15;
+        let contentH = 0;
+        const measured = rows.map((row) => {
+            const title = String(row.title || "").trim() || String(row.id || "") || t("state.working");
+            const body = String(row.text || "").trim();
+            const lines = body ? Math.min(2, estimateBubble(body, bodySize, innerW).lines) : 0;
+            const rowH = titleH + (lines > 0 ? rowGap + lines * bodyLineH : 0);
+            contentH += rowH;
+            return { row, title, body, rowH };
+        });
+        contentH += Math.max(0, rows.length - 1) * (sepH + rowGap * 2);
+        if (showFooter) contentH += sepH + rowGap * 2 + footerH;
+        const bubbleH = Math.max(40, padY * 2 + contentH);
+        const petCenterX = pet.x + pet.w / 2;
+        const left = clamp(petCenterX - bubbleW / 2, 8, Math.max(8, width - bubbleW - 8));
+        const aboveTop = pet.y - bubbleH - 10;
+        const belowTop = pet.y + pet.h + 10;
+        const safeTop = Math.min(44, Math.max(8, height * 0.06));
+        let top;
+        if (aboveTop >= safeTop) {
+            top = aboveTop;
+        } else if (belowTop + bubbleH <= height - 8) {
+            top = belowTop;
+        } else {
+            top = clamp(aboveTop, 8, Math.max(8, height - bubbleH - 8));
+        }
+        const kind = rows.some((row) => row.kind === "decision") ? "decision" : "status";
+        const fill = bubbleFill(kind);
+        const border = bubbleBorder(kind);
+        const titleColor = bubbleTextColor(kind);
+        const bodyColor = kind === "decision" ? "#fffffff2" : "text-base";
+        const sepColor = kind === "decision" ? "#ffffff33" : "border-weak";
+        const children = [];
+        measured.forEach((item, index) => {
+            if (index > 0) {
+                children.push(
+                    ui.box({
+                        key: "work-row-sep-" + index,
+                        w: "full",
+                        h: sepH,
+                        fill: sepColor,
+                    })
+                );
+            }
+            const parts = [
+                ui.row({ key: "work-row-head-" + index, w: "full", gap: 6, align: "center" }, [
+                    ui.box({
+                        key: "work-row-dot-" + index,
+                        w: 5,
+                        h: 5,
+                        radius: 2.5,
+                        fill: workRowColor(item.row),
+                    }),
+                    ui.text(item.title, {
+                        key: "work-row-title-" + index,
+                        size: titleSize,
+                        lineHeight: titleH,
+                        weight: "bold",
+                        color: titleColor,
+                        w: innerW - 11,
+                        noWrap: true,
+                        truncate: true,
+                    }),
+                ]),
+            ];
+            if (item.body) {
+                parts.push(
+                    ui.text(item.body, {
+                        key: "work-row-body-" + index,
+                        size: bodySize,
+                        lineHeight: bodyLineH,
+                        color: bodyColor,
+                        w: innerW,
+                        wrap: true,
+                        maxLines: 2,
+                    })
+                );
+            }
+            children.push(ui.col({ key: "work-row-" + index, w: "full", gap: rowGap }, parts));
+        });
+        if (showFooter) {
+            children.push(
+                ui.box({
+                    key: "work-footer-sep",
+                    w: "full",
+                    h: sepH,
+                    fill: sepColor,
+                }),
+                ui.text(t("work.runningSessions", { count: busyCount }), {
+                    key: "work-footer",
+                    size: 11,
+                    lineHeight: footerH,
+                    weight: "semibold",
+                    color: kind === "decision" ? "#ffffffff" : "text-weak",
+                    w: innerW,
+                    noWrap: true,
+                    truncate: true,
+                })
+            );
+        }
+        const tail = bubbleTailNode(ui, { kind }, bubbleW, bubbleH, left, top, pet);
+        const body = ui.box(
+            {
+                key: "bubble-body",
+                pin: { left: 0, top: 0 },
+                w: bubbleW,
+                h: bubbleH,
+                fill,
+                border,
+                borderWidth: 1,
+                radius: 12,
+                shadow: "floating",
+                px: padX,
+                py: padY,
+            },
+            [ui.col({ key: "work-vstack", w: "full", h: "full", gap: rowGap }, children)]
+        );
+        return ui.box(
+            {
+                key: "dspet-bubble-" + pet.id + "-" + bubble.id,
+                pin: { left, top },
+                w: bubbleW,
+                h: bubbleH,
+            },
+            [body, tail]
+        );
+    }
+
+    function bubbleNode(pet, state, width, height) {
+        const vstack = workVstackNode(pet, state, width, height);
+        if (vstack) return vstack;
         const bubble = pet.bubble;
         if (!bubble) return null;
         const fontSize = clamp(Math.round(pet.w * 0.056), 13, 16);
@@ -505,7 +673,7 @@ function createOverlay(env) {
         return view.Memo("dspet-overlay", state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey, () => {
             const layers = [];
             for (const pet of pets) {
-                const node = bubbleNode(pet, vw, vh);
+                const node = bubbleNode(pet, state, vw, vh);
                 if (node) layers.push(node);
             }
             for (const pet of pets) {

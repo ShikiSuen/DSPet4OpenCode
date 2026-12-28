@@ -67,15 +67,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let hoveredPet = null;
     let lastSyncedName = null;
     let lastSyncedPersona = null;
-    let activeSessionId = "";
-    let activeSessionTitle = "";
-    let reasoningKey = "";
-    let reasoningText = "";
-    let reasoningTruncated = false;
-    let commandText = "";
-    let questionText = "";
-    const toolNames = new Map();
-    let lastWorkSig = "";
+    const sessionStates = new Map();
+    let workSeq = 0;
+    let sessionsPrimed = false;
     let lastSidecarStatus = "";
     let sidecar = null;
     let ai = null;
@@ -231,9 +225,7 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!state || !patch || typeof patch !== "object") return;
         send({ type: "patch_config", patch });
         if (patch.workSync === false) {
-            resetReasoning();
-            lastWorkSig = "";
-            send({ type: "work", status: "idle" });
+            clearSessionWork();
         }
     }
 
@@ -383,9 +375,12 @@ module.exports = plugin.defineWindow((ctx) => {
         }
         if (dialogs) dialogs.onSnapshot(snapshot, prev);
         if (!prev || (prev.config && prev.config.workSync !== cfg.workSync)) {
-            lastWorkSig = "";
-            if (!cfg.workSync) resetReasoning();
-            syncWorkStatus(true);
+            if (!cfg.workSync) {
+                clearSessionWork();
+            } else {
+                primeSessions();
+                syncAllSessions(true);
+            }
         }
         changed.Fire();
     }
@@ -420,25 +415,11 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     // ------------------------------------------------------------------
-    // OpenCode activity → pet work status
+    // OpenCode activity → pet work status (all sessions)
     // ------------------------------------------------------------------
 
     function workSyncOn() {
         return !!(state && state.config && state.config.workSync);
-    }
-
-    function resetReasoning() {
-        reasoningKey = "";
-        reasoningText = "";
-        reasoningTruncated = false;
-    }
-
-    function resetCommand() {
-        commandText = "";
-    }
-
-    function resetQuestion() {
-        questionText = "";
     }
 
     function truncatePrefix(text, maxChars) {
@@ -449,24 +430,98 @@ module.exports = plugin.defineWindow((ctx) => {
         return chars.slice(0, maxChars - 1).join("").trimEnd() + "…";
     }
 
-    function rememberToolName(data) {
+    function sessionKey(serverId, sessionId) {
+        return String(serverId || "local") + ":" + String(sessionId || "");
+    }
+
+    function eventServerId(event, data) {
+        const candidates = [event && event.serverId, event && event.server, data && data.serverId, data && data.server];
+        for (const candidate of candidates) {
+            if (typeof candidate === "string" && candidate) return candidate;
+        }
+        return "local";
+    }
+
+    function sessionInfo(serverId, sessionId) {
+        try {
+            return Sessions.Get(sessionId, serverId || undefined);
+        } catch {
+            return null;
+        }
+    }
+
+    function shouldTrackSession(serverId, sessionId) {
+        if (!sessionId) return false;
+        if (ai && typeof ai.isHiddenSession === "function" && ai.isHiddenSession(sessionId)) return false;
+        const info = sessionInfo(serverId, sessionId);
+        if (!info) return true;
+        if (info.parentId) return false;
+        if (info.title === "DSPet chat") return false;
+        return true;
+    }
+
+    function ensureSession(serverId, sessionId, title) {
+        const key = sessionKey(serverId, sessionId);
+        let entry = sessionStates.get(key);
+        if (!entry) {
+            entry = {
+                key,
+                serverId: serverId || "local",
+                sessionId: sessionId || "",
+                title: typeof title === "string" ? title : "",
+                status: "idle",
+                detail: null,
+                reasoningKey: "",
+                reasoningText: "",
+                reasoningTruncated: false,
+                commandText: "",
+                questionText: "",
+                toolNames: new Map(),
+                sig: "",
+            };
+            sessionStates.set(key, entry);
+        } else if (typeof title === "string" && title) {
+            entry.title = title;
+        }
+        return entry;
+    }
+
+    function updateSessionMeta(entry) {
+        const info = sessionInfo(entry.serverId, entry.sessionId);
+        if (info && typeof info.title === "string" && info.title.trim()) {
+            entry.title = info.title.trim();
+        }
+        return entry.title;
+    }
+
+    function resetSessionPreviews(entry, reasoningToo) {
+        if (reasoningToo !== false) {
+            entry.reasoningKey = "";
+            entry.reasoningText = "";
+            entry.reasoningTruncated = false;
+        }
+        entry.commandText = "";
+        entry.questionText = "";
+    }
+
+    function rememberToolName(entry, data) {
         const id = typeof data.id === "string" ? data.id : "";
         const name = typeof data.name === "string" ? data.name.trim().toLowerCase() : "";
         if (id && name) {
-            toolNames.delete(id);
-            toolNames.set(id, name);
-            if (toolNames.size > 128) {
-                const oldest = toolNames.keys().next().value;
-                if (oldest !== undefined) toolNames.delete(oldest);
+            entry.toolNames.delete(id);
+            entry.toolNames.set(id, name);
+            if (entry.toolNames.size > 128) {
+                const oldest = entry.toolNames.keys().next().value;
+                if (oldest !== undefined) entry.toolNames.delete(oldest);
             }
         }
         if (name) return name;
-        return id ? toolNames.get(id) || "" : "";
+        return id ? entry.toolNames.get(id) || "" : "";
     }
 
-    function forgetToolName(data) {
+    function forgetToolName(entry, data) {
         const id = typeof data.id === "string" ? data.id : "";
-        if (id) toolNames.delete(id);
+        if (id) entry.toolNames.delete(id);
     }
 
     function toolCommandText(name, input) {
@@ -513,90 +568,120 @@ module.exports = plugin.defineWindow((ctx) => {
         return String(data.assistantMessageID || "") + ":" + String(data.ordinal ?? 0);
     }
 
-    function appendReasoningDelta(key, delta) {
-        if (key !== reasoningKey) {
-            reasoningKey = key;
-            reasoningText = "";
-            reasoningTruncated = false;
+    function appendReasoningDelta(entry, key, delta) {
+        if (key !== entry.reasoningKey) {
+            entry.reasoningKey = key;
+            entry.reasoningText = "";
+            entry.reasoningTruncated = false;
         }
-        if (reasoningTruncated || typeof delta !== "string" || delta === "") return;
-        const merged = (reasoningText + delta).replace(/\s+/g, " ").trimStart();
+        if (entry.reasoningTruncated || typeof delta !== "string" || delta === "") return;
+        const merged = (entry.reasoningText + delta).replace(/\s+/g, " ").trimStart();
         const chars = Array.from(merged);
         if (chars.length > REASONING_PREFIX_CHARS) {
             const trimmed = Array.from(merged.trimEnd());
             if (trimmed.length > REASONING_PREFIX_CHARS) {
-                reasoningText = trimmed.slice(0, REASONING_PREFIX_CHARS).join("");
-                reasoningTruncated = true;
+                entry.reasoningText = trimmed.slice(0, REASONING_PREFIX_CHARS).join("");
+                entry.reasoningTruncated = true;
                 return;
             }
         }
-        reasoningText = merged;
+        entry.reasoningText = merged;
     }
 
-    function reasoningPrefix() {
-        const clean = reasoningText.replace(/\s+/g, " ").trim();
+    function reasoningPrefix(entry) {
+        const clean = entry.reasoningText.replace(/\s+/g, " ").trim();
         if (!clean) return "";
-        return reasoningTruncated ? clean + "…" : clean;
+        return entry.reasoningTruncated ? clean + "…" : clean;
     }
 
-    function sendWork(status, detail, force) {
+    function sendSessionWork(entry, status, force) {
         if (!state || !workSyncOn()) return;
-        const title = activeSessionTitle || "";
-        const reasoning = status === "thinking" ? reasoningPrefix() : "";
-        const command = status === "working" ? commandText : "";
-        const question = status === "waiting" ? questionText : "";
-        const sig = [status, detail || "", activeSessionId, title, state.lang || "", reasoning, command, question].join("|");
-        if (!force && sig === lastWorkSig) return;
-        lastWorkSig = sig;
+        const nextStatus = status || entry.status || "idle";
+        entry.status = nextStatus;
+        const title = updateSessionMeta(entry) || "";
+        const reasoning = nextStatus === "thinking" ? reasoningPrefix(entry) : "";
+        const command = nextStatus === "working" ? entry.commandText : "";
+        const question = nextStatus === "waiting" ? entry.questionText : "";
+        const sig = [nextStatus, entry.key, title, state.lang || "", reasoning, command, question].join("|");
+        if (!force && sig === entry.sig) return;
+        entry.sig = sig;
         send({
             type: "work",
-            status,
-            detail: detail || undefined,
+            status: nextStatus,
             reasoning: reasoning || undefined,
             command: command || undefined,
             question: question || undefined,
-            sessionId: activeSessionId || undefined,
+            sessionId: entry.key,
             title: title || undefined,
         });
     }
 
-    function routedSession() {
+    function removeSessionWork(entry) {
+        if (!entry) return;
+        if (workSyncOn() && entry.status !== "idle") {
+            send({ type: "work", status: "idle", sessionId: entry.key, title: entry.title || undefined });
+        }
+        sessionStates.delete(entry.key);
+    }
+
+    function clearSessionWork() {
+        if (workSyncOn()) {
+            for (const key of sessionStates.keys()) {
+                send({ type: "work", status: "idle", sessionId: key });
+            }
+        }
+        sessionStates.clear();
+        sessionsPrimed = false;
+    }
+
+    function sessionListAll() {
         try {
-            return Sessions.Routed();
+            return Sessions.List({ server: "*" }) || [];
         } catch {
-            return null;
+            return [];
         }
     }
 
-    function syncWorkStatus(force) {
+    function primeSessions() {
+        if (sessionsPrimed) return;
+        sessionsPrimed = true;
+        for (const session of sessionListAll()) {
+            if (!session || !session.id) continue;
+            if (session.parentId) continue;
+            const serverId = session.serverId || "local";
+            if (!shouldTrackSession(serverId, session.id)) continue;
+            ensureSession(serverId, session.id, session.title);
+        }
+    }
+
+    function syncAllSessions(force) {
         if (!state || !workSyncOn()) return;
-        const session = routedSession();
-        if (session) {
-            activeSessionId = session.id || activeSessionId;
-            activeSessionTitle = session.title || "";
-        }
-        if (session && session.busy) {
-            const status = session.status === "waiting-permission" || session.status === "waiting-question" ? "waiting" : "thinking";
-            sendWork(status, null, force);
-        } else {
-            sendWork("idle", null, force);
+        primeSessions();
+        for (const session of sessionListAll()) {
+            if (!session || !session.id) continue;
+            if (session.parentId) continue;
+            const serverId = session.serverId || "local";
+            if (!shouldTrackSession(serverId, session.id)) continue;
+            const entry = ensureSession(serverId, session.id, session.title);
+            const waiting = session.status === "waiting-permission" || session.status === "waiting-question";
+            if (waiting && !entry.status.includes("waiting")) {
+                entry.status = "waiting";
+                sendSessionWork(entry, "waiting", force);
+            } else if (session.busy && entry.status === "idle") {
+                sendSessionWork(entry, waiting ? "waiting" : "thinking", force);
+            } else if (force) {
+                sendSessionWork(entry, entry.status, true);
+            }
         }
     }
 
-    function trackRouted(session) {
-        const nextId = session && typeof session.id === "string" ? session.id : "";
-        const nextTitle = session && typeof session.title === "string" ? session.title : "";
-        const changedSession = nextId !== activeSessionId;
-        activeSessionId = nextId;
-        activeSessionTitle = nextTitle;
-        if (changedSession) {
-            resetReasoning();
-            resetCommand();
-            resetQuestion();
-            toolNames.clear();
-            lastWorkSig = "";
-            syncWorkStatus(true);
-        }
+    function sessionFromEvent(event) {
+        const data = event && event.data && typeof event.data === "object" ? event.data : {};
+        const sid = eventSessionId(data);
+        if (!sid) return null;
+        const serverId = eventServerId(event, data);
+        if (!shouldTrackSession(serverId, sid)) return null;
+        return ensureSession(serverId, sid);
     }
 
     function eventSessionId(data) {
@@ -609,78 +694,63 @@ module.exports = plugin.defineWindow((ctx) => {
     function onSessionEvent(event) {
         if (!event || typeof event !== "object") return;
         const data = event.data && typeof event.data === "object" ? event.data : {};
-        const sid = eventSessionId(data);
-        if (!sid || !activeSessionId || sid !== activeSessionId) return;
         if (!state || !workSyncOn()) return;
+        const entry = sessionFromEvent(event);
+        if (!entry) return;
         switch (event.type) {
             case "session.execution.started":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                sendWork("thinking");
+                resetSessionPreviews(entry, true);
+                sendSessionWork(entry, "thinking");
                 break;
             case "session.reasoning.started":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                reasoningKey = reasoningEventKey(data);
-                sendWork("thinking");
+                resetSessionPreviews(entry, true);
+                entry.reasoningKey = reasoningEventKey(data);
+                sendSessionWork(entry, "thinking");
                 break;
             case "session.reasoning.delta":
-                appendReasoningDelta(reasoningEventKey(data), data.delta);
-                sendWork("thinking");
+                appendReasoningDelta(entry, reasoningEventKey(data), data.delta);
+                sendSessionWork(entry, "thinking");
                 break;
             case "session.reasoning.ended":
-                if (reasoningEventKey(data) === reasoningKey) {
-                    resetReasoning();
-                    sendWork("thinking");
+                if (reasoningEventKey(data) === entry.reasoningKey) {
+                    resetSessionPreviews(entry, true);
+                    sendSessionWork(entry, "thinking");
                 }
                 break;
             case "session.tool.input.started":
-                rememberToolName(data);
+                rememberToolName(entry, data);
                 break;
             case "session.tool.called": {
-                resetReasoning();
-                resetQuestion();
-                const name = rememberToolName(data);
-                commandText = truncatePrefix(toolCommandText(name, data.input), TOOL_COMMAND_PREFIX_CHARS);
-                sendWork("working");
+                resetSessionPreviews(entry, true);
+                const name = rememberToolName(entry, data);
+                entry.commandText = truncatePrefix(toolCommandText(name, data.input), TOOL_COMMAND_PREFIX_CHARS);
+                sendSessionWork(entry, "working");
                 break;
             }
             case "session.tool.success":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                forgetToolName(data);
-                sendWork("organizing");
+                resetSessionPreviews(entry, true);
+                forgetToolName(entry, data);
+                sendSessionWork(entry, "organizing");
                 break;
             case "session.tool.failed":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                forgetToolName(data);
-                sendWork("working");
+                resetSessionPreviews(entry, true);
+                forgetToolName(entry, data);
+                sendSessionWork(entry, "working");
                 break;
             case "session.execution.succeeded":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                toolNames.clear();
-                sendWork("success");
+                resetSessionPreviews(entry, true);
+                entry.toolNames.clear();
+                sendSessionWork(entry, "success");
                 break;
             case "session.execution.failed":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                toolNames.clear();
-                sendWork("error");
+                resetSessionPreviews(entry, true);
+                entry.toolNames.clear();
+                sendSessionWork(entry, "error");
                 break;
             case "session.execution.interrupted":
-                resetReasoning();
-                resetCommand();
-                resetQuestion();
-                toolNames.clear();
-                sendWork("idle");
+                resetSessionPreviews(entry, true);
+                entry.toolNames.clear();
+                removeSessionWork(entry);
                 break;
             default:
                 break;
@@ -688,28 +758,26 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function onPermissionEvent(event) {
-        if (!event) return;
+        if (!event || !state || !workSyncOn()) return;
         const data = event.data && typeof event.data === "object" ? event.data : {};
-        const sid = eventSessionId(data);
-        if (!sid || sid !== activeSessionId) return;
         if (event.type === "permission.asked") {
-            resetReasoning();
-            resetCommand();
-            questionText = truncatePrefix(permissionQuestionText(data), QUESTION_PREFIX_CHARS);
-            sendWork("waiting");
+            const entry = sessionFromEvent(event);
+            if (!entry) return;
+            resetSessionPreviews(entry, true);
+            entry.questionText = truncatePrefix(permissionQuestionText(data), QUESTION_PREFIX_CHARS);
+            sendSessionWork(entry, "waiting");
         }
     }
 
     function onFormEvent(event) {
-        if (!event) return;
+        if (!event || !state || !workSyncOn()) return;
         const data = event.data && typeof event.data === "object" ? event.data : {};
-        const sid = eventSessionId(data);
-        if (!sid || sid !== activeSessionId) return;
         if (event.type === "form.created") {
-            resetReasoning();
-            resetCommand();
-            questionText = truncatePrefix(formQuestionText(data), QUESTION_PREFIX_CHARS);
-            sendWork("waiting");
+            const entry = sessionFromEvent(event);
+            if (!entry) return;
+            resetSessionPreviews(entry, true);
+            entry.questionText = truncatePrefix(formQuestionText(data), QUESTION_PREFIX_CHARS);
+            sendSessionWork(entry, "waiting");
         }
     }
 
@@ -1004,8 +1072,30 @@ module.exports = plugin.defineWindow((ctx) => {
         send({ type: "patch_config", patch: { reducedMotion: reduced === true } });
     });
 
-    Sessions.RoutedChanged.Connect((session) => trackRouted(session));
-    trackRouted(routedSession());
+    Sessions.Changed.Connect((session) => {
+        if (!session || !session.id) return;
+        const serverId = session.serverId || "local";
+        if (session.parentId) return;
+        if (!shouldTrackSession(serverId, session.id)) return;
+        const key = sessionKey(serverId, session.id);
+        const entry = sessionStates.get(key);
+        if (entry) {
+            if (typeof session.title === "string" && session.title.trim()) entry.title = session.title.trim();
+            if (workSyncOn()) {
+                const waiting = session.status === "waiting-permission" || session.status === "waiting-question";
+                if (waiting && entry.status !== "waiting") {
+                    sendSessionWork(entry, "waiting");
+                } else if (session.busy && entry.status === "idle") {
+                    sendSessionWork(entry, waiting ? "waiting" : "thinking");
+                } else if (!session.busy && (entry.status === "thinking" || entry.status === "working" || entry.status === "organizing" || entry.status === "waiting")) {
+                    // The execution lifecycle events normally settle these; keep a safety net for
+                    // sessions that finished while this window missed the stream.
+                } else {
+                    sendSessionWork(entry, entry.status);
+                }
+            }
+        }
+    });
 
     Server.OnEvent("session.execution.", { allServers: true }).Connect(onSessionEvent);
     Server.OnEvent("session.tool.", { allServers: true }).Connect(onSessionEvent);

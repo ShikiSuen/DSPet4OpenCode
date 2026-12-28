@@ -9,6 +9,7 @@
   "state.playing": "playing",
   "state.dragging": "wheee!",
   "state.thrown": "wheee!",
+  "work.runningSessions": "{count} sessions running",
 
   "commands.toggle.title": "DSPet: Show or hide pet",
   "commands.toggle.description": "Summon or hide the whale-maid in this window",

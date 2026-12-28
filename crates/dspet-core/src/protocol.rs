@@ -296,12 +296,24 @@ pub struct StatsView {
     pub backend_pid: Option<u32>,
 }
 
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkRowView {
+    pub id: String,
+    pub title: String,
+    pub status: String,
+    pub text: String,
+    pub kind: String,
+}
+
 #[derive(Debug, Clone, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkView {
     pub status: String,
     pub detail: Option<String>,
     pub session_title: Option<String>,
+    pub rows: Vec<WorkRowView>,
+    pub busy_count: usize,
 }
 
 #[derive(Debug, Clone, Serialize)]

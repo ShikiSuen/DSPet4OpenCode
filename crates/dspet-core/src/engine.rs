@@ -13,7 +13,7 @@ use crate::config::{Config, Corner};
 use crate::content::{self, Lang};
 use crate::protocol::{
     AiMessage, BubbleView, ChatView, Command, Outgoing, PetView, PointerCommand, Snapshot,
-    StatsView, WindowSize, WorkView,
+    StatsView, WindowSize, WorkRowView, WorkView,
 };
 use crate::rng::Rng;
 use crate::store::{ChatMessage, Note, Persisted, Role, SavedPosition, Store, Todo};
@@ -31,7 +31,9 @@ const MAX_REASONING_CHARS: usize = 100;
 const MAX_COMMAND_CHARS: usize = 100;
 const MAX_QUESTION_CHARS: usize = 100;
 const MAX_MESSAGES: usize = 400;
+const MAX_WORK_ROWS: usize = 4;
 const WORK_STALE_MS: u64 = 180_000;
+const WORK_TERMINAL_TTL_MS: u64 = 10_000;
 
 pub fn unix_ms() -> u64 {
     SystemTime::now()
@@ -109,6 +111,53 @@ fn work_bubble_kind(status: WorkStatus) -> &'static str {
     }
 }
 
+fn work_status_priority(status: WorkStatus) -> u8 {
+    match status {
+        WorkStatus::Waiting => 50,
+        WorkStatus::Working => 40,
+        WorkStatus::Organizing => 35,
+        WorkStatus::Thinking => 30,
+        _ => 0,
+    }
+}
+
+fn render_session_bubble(
+    lang: Lang,
+    status: WorkStatus,
+    detail: Option<&str>,
+    reasoning: Option<&str>,
+    command: Option<&str>,
+    question: Option<&str>,
+) -> String {
+    if status == WorkStatus::Thinking {
+        if let Some(reasoning) = reasoning {
+            return reasoning.to_owned();
+        }
+    }
+    if status == WorkStatus::Working {
+        if let Some(command) = command {
+            return command.to_owned();
+        }
+    }
+    if status == WorkStatus::Waiting {
+        return content::waiting_bubble(lang, question);
+    }
+    content::work_bubble(lang, status.as_str(), detail)
+}
+
+#[derive(Debug, Clone)]
+struct SessionWork {
+    id: String,
+    title: Option<String>,
+    status: WorkStatus,
+    detail: Option<String>,
+    reasoning: Option<String>,
+    command: Option<String>,
+    question: Option<String>,
+    seq: u64,
+    expires_at: Option<u64>,
+}
+
 #[derive(Debug, Clone, Default)]
 struct WorkState {
     status: WorkStatus,
@@ -119,6 +168,8 @@ struct WorkState {
     session_id: Option<String>,
     session_title: Option<String>,
     since: u64,
+    sessions: HashMap<String, SessionWork>,
+    seq: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1104,6 +1155,7 @@ impl Engine {
             self.work.reasoning = None;
             self.work.command = None;
             self.work.question = None;
+            self.work.sessions.clear();
             for idx in 0..self.pets.len() {
                 let mode = self.pets[idx].mode.clone();
                 let is_sleeping =
@@ -1671,30 +1723,109 @@ impl Engine {
         } else {
             None
         };
-        let title = title
+        let clean_title = title
             .map(|t| content::truncate_chars(t.trim(), 80))
             .filter(|t| !t.is_empty());
-        if title.is_some() {
-            self.work.session_title = title;
+        let key = session_id.unwrap_or_else(|| "__default__".to_owned());
+        if status_enum == WorkStatus::Idle {
+            self.work.sessions.remove(&key);
+            self.work.since = now;
+            self.sync_work_from_sessions(now);
+            return;
         }
-        if let Some(sid) = session_id {
-            if Some(&sid) != self.work.session_id.as_ref() {
-                self.work.session_id = Some(sid);
+        if !self.config.work_sync {
+            return;
+        }
+        self.work.seq = self.work.seq.wrapping_add(1);
+        let seq = self.work.seq;
+        let previous_title = self
+            .work
+            .sessions
+            .get(&key)
+            .and_then(|entry| entry.title.clone());
+        let terminal = matches!(status_enum, WorkStatus::Success | WorkStatus::Error);
+        let entry = SessionWork {
+            id: key.clone(),
+            title: clean_title.or(previous_title),
+            status: status_enum,
+            detail: clean_detail,
+            reasoning: clean_reasoning,
+            command: clean_command,
+            question: clean_question,
+            seq,
+            expires_at: terminal.then_some(now.saturating_add(WORK_TERMINAL_TTL_MS)),
+        };
+        self.work.sessions.insert(key, entry);
+        self.work.since = now;
+        self.sync_work_from_sessions(now);
+    }
+
+    fn sync_work_from_sessions(&mut self, now: u64) {
+        self.work
+            .sessions
+            .retain(|_, entry| entry.expires_at.is_none_or(|expires| now < expires));
+        let mut primary: Option<SessionWork> = None;
+        for entry in self
+            .work
+            .sessions
+            .values()
+            .filter(|entry| entry.status.in_progress())
+        {
+            let replace = match &primary {
+                None => true,
+                Some(current) => {
+                    let a = work_status_priority(entry.status);
+                    let b = work_status_priority(current.status);
+                    a > b || (a == b && entry.seq > current.seq)
+                }
+            };
+            if replace {
+                primary = Some(entry.clone());
             }
         }
-        if status_enum == WorkStatus::Idle {
-            let changed = self.work.status != WorkStatus::Idle
-                || self.work.detail.is_some()
-                || self.work.reasoning.is_some()
-                || self.work.command.is_some()
-                || self.work.question.is_some();
-            self.work.status = WorkStatus::Idle;
-            self.work.detail = None;
-            self.work.reasoning = None;
-            self.work.command = None;
-            self.work.question = None;
-            self.work.since = now;
-            if changed {
+        if primary.is_none() {
+            for entry in self.work.sessions.values() {
+                if primary
+                    .as_ref()
+                    .is_none_or(|current| entry.seq > current.seq)
+                {
+                    primary = Some(entry.clone());
+                }
+            }
+        }
+        let new_status = primary
+            .as_ref()
+            .map_or(WorkStatus::Idle, |entry| entry.status);
+        let new_detail = primary.as_ref().and_then(|entry| entry.detail.clone());
+        let new_reasoning = primary.as_ref().and_then(|entry| entry.reasoning.clone());
+        let new_command = primary.as_ref().and_then(|entry| entry.command.clone());
+        let new_question = primary.as_ref().and_then(|entry| entry.question.clone());
+        let new_session_id = primary.as_ref().map(|entry| entry.id.clone());
+        let new_title = primary.as_ref().and_then(|entry| entry.title.clone());
+        let prev_status = self.work.status;
+        let prev_had_content = self.work.detail.is_some()
+            || self.work.reasoning.is_some()
+            || self.work.command.is_some()
+            || self.work.question.is_some();
+        let status_changed = prev_status != new_status;
+        let changed = status_changed
+            || self.work.detail != new_detail
+            || self.work.reasoning != new_reasoning
+            || self.work.command != new_command
+            || self.work.question != new_question;
+        self.work.status = new_status;
+        self.work.detail = new_detail;
+        self.work.reasoning = new_reasoning;
+        self.work.command = new_command;
+        self.work.question = new_question;
+        if let Some(sid) = new_session_id {
+            self.work.session_id = Some(sid);
+        }
+        if let Some(title) = new_title {
+            self.work.session_title = Some(title);
+        }
+        if new_status == WorkStatus::Idle {
+            if prev_status != WorkStatus::Idle || prev_had_content {
                 for idx in 0..self.pets.len() {
                     let mode = self.pets[idx].mode.clone();
                     let resume_acting = matches!(
@@ -1704,7 +1835,6 @@ impl Engine {
                         }
                     );
                     if matches!(mode, Mode::Working) || resume_acting {
-                        // Do not disturb dragging/throwing/sleeping pets.
                         if matches!(mode, Mode::SleepStart | Mode::SleepLoop | Mode::SleepWake) {
                             continue;
                         }
@@ -1718,19 +1848,8 @@ impl Engine {
         if !self.config.work_sync {
             return;
         }
-        let status_changed = self.work.status != status_enum;
-        let changed = status_changed
-            || self.work.detail != clean_detail
-            || self.work.reasoning != clean_reasoning
-            || self.work.command != clean_command
-            || self.work.question != clean_question;
-        self.work.status = status_enum;
-        self.work.detail = clean_detail.clone();
-        self.work.reasoning = clean_reasoning;
-        self.work.command = clean_command;
-        self.work.question = clean_question;
-        self.work.since = now;
         if !self.config.visible || self.pets.is_empty() {
+            self.dirty = true;
             return;
         }
         for idx in 0..self.pets.len() {
@@ -1741,33 +1860,63 @@ impl Engine {
             if matches!(mode, Mode::Dragging { .. } | Mode::Thrown { .. }) {
                 continue;
             }
-            if status_enum.in_progress() {
+            if new_status.in_progress() {
                 if matches!(mode, Mode::Idle | Mode::Moving { .. }) {
-                    self.enter_work_loop(idx, status_enum, now);
+                    self.enter_work_loop(idx, new_status, now);
                 } else if matches!(mode, Mode::Working) {
                     if status_changed {
-                        self.enter_work_loop(idx, status_enum, now);
+                        self.enter_work_loop(idx, new_status, now);
                     } else if changed {
-                        // Refresh the persistent bubble without restarting the work animation.
                         self.update_work_bubble(idx, now);
                     }
                 }
-            } else {
-                // success / error: one-shot clip, bubble stays for 10 seconds.
+            } else if status_changed || changed {
                 let pool = self.catalog.pools.work_status.clone();
                 let anim = pool
-                    .get(status_enum.pool_index())
+                    .get(new_status.pool_index())
                     .filter(|id| self.catalog.exists(id))
                     .cloned()
                     .unwrap_or_else(|| self.idle_anim().to_owned());
                 self.play_transient(idx, &anim, After::Resume, now);
-                let text = content::work_bubble(self.lang, status_enum.as_str(), None);
+                let text = content::work_bubble(self.lang, new_status.as_str(), None);
                 self.set_bubble(idx, "status", &text, Some(10_000), false, now);
             }
         }
         self.dirty = true;
     }
 
+    fn work_rows(&self, now: u64) -> (Vec<WorkRowView>, usize) {
+        let mut entries: Vec<&SessionWork> = self
+            .work
+            .sessions
+            .values()
+            .filter(|entry| entry.expires_at.is_none_or(|expires| now < expires))
+            .collect();
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.seq));
+        let busy_count = entries
+            .iter()
+            .filter(|entry| entry.status.in_progress())
+            .count();
+        let rows = entries
+            .into_iter()
+            .take(MAX_WORK_ROWS)
+            .map(|entry| WorkRowView {
+                id: entry.id.clone(),
+                title: entry.title.clone().unwrap_or_default(),
+                status: entry.status.as_str().to_owned(),
+                text: render_session_bubble(
+                    self.lang,
+                    entry.status,
+                    entry.detail.as_deref(),
+                    entry.reasoning.as_deref(),
+                    entry.command.as_deref(),
+                    entry.question.as_deref(),
+                ),
+                kind: work_bubble_kind(entry.status).to_owned(),
+            })
+            .collect();
+        (rows, busy_count)
+    }
     fn enter_work_loop(&mut self, idx: usize, status: WorkStatus, now: u64) {
         let pool = self.catalog.pools.work_status.clone();
         let anim = pool
@@ -1787,20 +1936,14 @@ impl Engine {
     }
 
     fn work_bubble_text(&self, status: WorkStatus) -> String {
-        if status == WorkStatus::Thinking {
-            if let Some(reasoning) = self.work.reasoning.as_deref() {
-                return reasoning.to_owned();
-            }
-        }
-        if status == WorkStatus::Working {
-            if let Some(command) = self.work.command.as_deref() {
-                return command.to_owned();
-            }
-        }
-        if status == WorkStatus::Waiting {
-            return content::waiting_bubble(self.lang, self.work.question.as_deref());
-        }
-        content::work_bubble(self.lang, status.as_str(), self.work.detail.as_deref())
+        render_session_bubble(
+            self.lang,
+            status,
+            self.work.detail.as_deref(),
+            self.work.reasoning.as_deref(),
+            self.work.command.as_deref(),
+            self.work.question.as_deref(),
+        )
     }
 
     fn update_work_bubble(&mut self, idx: usize, now: u64) {
@@ -2843,6 +2986,21 @@ impl Engine {
         self.last_tick = now;
         self.now = now;
         self.hour = compute_hour(now, self.tz_offset_min);
+        let had_expired_work = self
+            .work
+            .sessions
+            .values()
+            .any(|entry| entry.expires_at.is_some_and(|expires| now >= expires));
+        if had_expired_work {
+            self.sync_work_from_sessions(now);
+        }
+        if self.config.work_sync
+            && self.work.status.in_progress()
+            && now.saturating_sub(self.work.since) > WORK_STALE_MS
+        {
+            self.work.sessions.clear();
+            self.sync_work_from_sessions(now);
+        }
         if !self.config.visible || !self.window_visible {
             return;
         }
@@ -2929,6 +3087,7 @@ impl Engine {
                 let stale = now.saturating_sub(self.work.since) > WORK_STALE_MS;
                 if stale || !self.work.status.in_progress() {
                     if self.work.status.in_progress() {
+                        self.work.sessions.clear();
                         self.work.status = WorkStatus::Idle;
                         self.work.detail = None;
                         self.work.reasoning = None;
@@ -2979,6 +3138,11 @@ impl Engine {
             }
             if self.config.whisper_enabled {
                 add(pet.next_whisper_at.max(now + 1));
+            }
+        }
+        for entry in self.work.sessions.values() {
+            if let Some(expires) = entry.expires_at {
+                add(expires.max(now + 1));
             }
         }
         if self.config.reminders_enabled {
@@ -3048,10 +3212,15 @@ impl Engine {
                 awake_since: self.started_at,
                 backend_pid: Some(std::process::id()),
             },
-            work: WorkView {
-                status: self.work.status.as_str().to_owned(),
-                detail: self.work.detail.clone(),
-                session_title: self.work.session_title.clone(),
+            work: {
+                let (rows, busy_count) = self.work_rows(self.now);
+                WorkView {
+                    status: self.work.status.as_str().to_owned(),
+                    detail: self.work.detail.clone(),
+                    session_title: self.work.session_title.clone(),
+                    rows,
+                    busy_count,
+                }
             },
             catalog: self.summary.clone(),
         }
@@ -3708,6 +3877,48 @@ mod tests {
             content::waiting_bubble(engine.lang(), Some(&expected_question))
         );
         assert!(bubble.text.ends_with('…'));
+    }
+
+    #[test]
+    fn work_rows_keep_latest_four_sessions_and_busy_count() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+
+        for index in 0..5 {
+            let key = format!("local:s{index}");
+            engine.handle_command(
+                Command::Work {
+                    status: if index == 4 {
+                        "waiting".into()
+                    } else {
+                        "working".into()
+                    },
+                    detail: None,
+                    reasoning: None,
+                    command: (index != 4).then(|| format!("cargo test {index}")),
+                    question: (index == 4).then(|| "Which test should run?".into()),
+                    session_id: Some(key),
+                    title: Some(format!("Session {index}")),
+                },
+                t + index as u64 * 100,
+            );
+        }
+        engine.tick(t + 1000);
+        let snap = engine.snapshot();
+        assert_eq!(snap.work.status, "waiting");
+        assert_eq!(snap.work.busy_count, 5);
+        assert_eq!(snap.work.rows.len(), 4);
+        assert_eq!(snap.work.rows[0].title, "Session 4");
+        assert_eq!(snap.work.rows[0].kind, "decision");
+        assert_eq!(snap.work.rows[0].status, "waiting");
+        assert!(snap.work.rows[0].text.contains("Which test should run?"));
+        assert_eq!(snap.work.rows[1].title, "Session 3");
+        assert_eq!(snap.work.rows[3].title, "Session 1");
+        assert_eq!(snap.work.rows[1].text, "cargo test 3");
     }
 
     #[test]

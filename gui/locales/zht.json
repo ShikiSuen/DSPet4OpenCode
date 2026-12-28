@@ -9,6 +9,7 @@
   "state.playing": "玩耍中",
   "state.dragging": "飛呀～",
   "state.thrown": "飛呀～",
+  "work.runningSessions": "共 {count} 個 session 正在執行",
 
   "commands.toggle.title": "DSPet：顯示或隱藏寵物",
   "commands.toggle.description": "在這個視窗召喚或隱藏鯨魚娘",
