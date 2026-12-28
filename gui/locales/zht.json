@@ -60,6 +60,7 @@
   "menu.hide": "先躲起來",
   "menu.settings": "DSPet 設定…",
   "menu.back": "返回",
+  "menu.showWindow": "叫出 OpenCode 視窗",
 
   "toast.hidden.title": "{{name}} 躲起來了",
   "toast.hidden.body": "可以從標題列圖示、DSPet：顯示或隱藏寵物指令，或下方按鈕把寵物叫回來。",

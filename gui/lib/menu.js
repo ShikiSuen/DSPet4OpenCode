@@ -27,7 +27,7 @@ function createMenu(env) {
         return { id: "group:" + titleKey, title: t(titleKey), children: items };
     }
 
-    function build(petId) {
+    function build(petId, desktopOnly) {
         const state = env.getState();
         const pet = state && state.pets ? state.pets.find((p) => p.id === petId) : null;
         const name = pet ? pet.name : state && state.config ? state.config.name : "DSPet";
@@ -65,6 +65,10 @@ function createMenu(env) {
             { kind: "separator" },
         ].concat(groups.filter(Boolean));
 
+        if (desktopOnly) {
+            children.push({ id: "show-window", title: t("menu.showWindow"), icon: "monitor" });
+            children.push({ kind: "separator" });
+        }
         children.push({ id: "chat", title: t("menu.chat", { name }), icon: "speech-bubble" });
         children.push({ id: "whisper", title: t("menu.whisper"), icon: "comment" });
         children.push({ id: "animations", title: t("menu.animations"), icon: "bubble-5", children: animChildren });
@@ -123,7 +127,7 @@ function createMenu(env) {
     }
 
     function openDesktop(petId, x, y) {
-        const built = build(petId);
+        const built = build(petId, true);
         desktop = {
             petId,
             x: Number.isFinite(x) ? x : 0,

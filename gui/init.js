@@ -540,9 +540,47 @@ module.exports = plugin.defineWindow((ctx) => {
         dialogs.selectNoteById(first.id);
     }
 
+    function openCodeUrlScheme() {
+        const channel = safeCall(() => App.Channel, "prod");
+        if (channel === "beta") return "opencode-rune-beta";
+        if (channel === "local") return "opencode-local";
+        return "opencode";
+    }
+
+    function showOpenCodeWindow() {
+        if (platformId === "web") return;
+        const url = openCodeUrlScheme() + "://console/authorized?window=dspet-bring-front";
+        let program = "";
+        let args = [];
+        if (platformId === "macos") {
+            program = "/usr/bin/open";
+            args = [url];
+        } else if (platformId === "windows") {
+            program = "cmd.exe";
+            args = ["/C", "start", "", url];
+        } else {
+            program = "xdg-open";
+            args = [url];
+        }
+        try {
+            const handle = Process.Spawn({ program, args, detached: true });
+            if (handle && handle.Exited && typeof handle.Exited.Connect === "function") {
+                handle.Exited.Connect((exit) => {
+                    if (exit && (exit.error || (typeof exit.code === "number" && exit.code !== 0))) {
+                        Console.Warn("DSPet show OpenCode failed", exit.error || "exit " + exit.code);
+                    }
+                });
+            }
+        } catch (err) {
+            Console.Warn("DSPet show OpenCode failed", String(err));
+        }
+    }
+
     function handleMenuAction(petId, id) {
         if (!state) return;
-        if (id === "chat") {
+        if (id === "show-window") {
+            showOpenCodeWindow();
+        } else if (id === "chat") {
             openChat();
         } else if (id === "whisper") {
             env.action("whisper", petId);
