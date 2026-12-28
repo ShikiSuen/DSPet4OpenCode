@@ -442,6 +442,16 @@ module.exports = plugin.defineWindow((ctx) => {
                 Console.Warn("DSPet desktop window move failed:", String(err));
             }
         }
+        // Once the aux window reaches a work-area edge it cannot move further; slide the pet
+        // inside the window so vertical/horizontal drags still reach the whole work area.
+        const nextLocalX = clampNumber(sx - winX, 0, Math.max(0, desktopWindowSize.width - petW));
+        const nextLocalY = clampNumber(sy - winY, 0, Math.max(0, desktopWindowSize.height - petH));
+        if (nextLocalX !== desktopLocal.x || nextLocalY !== desktopLocal.y) {
+            desktopLocal = { x: nextLocalX, y: nextLocalY };
+            try {
+                uiChanged.Fire();
+            } catch {}
+        }
     }
 
     function desktopDragMove(dx, dy) {
