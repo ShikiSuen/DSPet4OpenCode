@@ -614,6 +614,69 @@ function createOverlay(env) {
         }
     }
 
+    function measureWorkVstackBox(pet, state, availableWidth) {
+        const bubble = pet.bubble;
+        const work = state && state.work;
+        if (!bubble || !work || !Array.isArray(work.rows) || work.rows.length === 0) return null;
+        if (bubble.kind !== "status" && bubble.kind !== "decision") return null;
+        const rows = work.rows.slice(0, 4);
+        const busyCount = typeof work.busyCount === "number" ? work.busyCount : 0;
+        const showFooter = busyCount > 4;
+        const maxBubbleByWindow = Math.max(140, Math.min(availableWidth - 16, 340));
+        const minW = Math.min(220, maxBubbleByWindow);
+        const bubbleW = clamp(pet.w * 1.35, minW, maxBubbleByWindow);
+        const padX = 12;
+        const padY = 9;
+        const innerW = Math.max(80, bubbleW - padX * 2);
+        const titleH = 16;
+        const bodyLineH = 15;
+        const rowGap = 5;
+        const sepH = 1;
+        const footerH = 15;
+        let contentH = 0;
+        for (const row of rows) {
+            const body = String(row.text || "").trim();
+            const lines = body ? Math.min(2, estimateBubble(body, 11, innerW).lines) : 0;
+            contentH += titleH + (lines > 0 ? rowGap + lines * bodyLineH : 0);
+        }
+        contentH += Math.max(0, rows.length - 1) * (sepH + rowGap * 2);
+        if (showFooter) contentH += sepH + rowGap * 2 + footerH;
+        return { w: bubbleW, h: Math.max(40, padY * 2 + contentH) };
+    }
+
+    function measurePlainBubbleBox(pet, bubble, availableWidth) {
+        const fontSize = clamp(Math.round(pet.w * 0.056), 13, 16);
+        const lineHeight = Math.round(fontSize * 1.38);
+        const dotSize = 6;
+        const maxBubbleByWindow = Math.max(140, Math.min(availableWidth - 16, 320));
+        const maxW = Math.min(clamp(pet.w * 1.2, 230, 320), maxBubbleByWindow);
+        const basePadX = 12;
+        const baseDotLead = 12;
+        const baseDotSpace = 15;
+        const basePadSum = basePadX + baseDotLead + baseDotSpace;
+        const probe = estimateBubble(bubble.text, fontSize, Math.max(80, maxW - basePadSum - 2));
+        const multi = probe.lines > 1;
+        const padX = multi ? 18 : basePadX;
+        const dotLead = multi ? 16 : baseDotLead;
+        const gap = multi ? 10 : 8;
+        const dotSpace = multi ? dotSize + gap : baseDotSpace;
+        const padSum = padX + dotLead + dotSpace;
+        const padY = multi ? 12 : 8;
+        const extraW = multi ? 8 : 6;
+        const metrics = multi ? estimateBubble(bubble.text, fontSize, Math.max(80, maxW - padSum - 2)) : probe;
+        return {
+            w: clamp(metrics.widest + padSum + extraW, 128, maxW),
+            h: Math.max(36, metrics.lines * lineHeight + padY * 2 + 2),
+        };
+    }
+
+    function desktopBubbleSize(pet, availableWidth) {
+        const state = env.getState();
+        if (!state || !pet || !pet.bubble) return null;
+        const width = Math.max(160, Number.isFinite(availableWidth) ? availableWidth : 460);
+        return measureWorkVstackBox(pet, state, width) || measurePlainBubbleBox(pet, pet.bubble, width);
+    }
+
     function workVstackNode(pet, state, width, height) {
         const bubble = pet.bubble;
         const work = state && state.work;
@@ -994,7 +1057,7 @@ function createOverlay(env) {
                     if (pet) layers.push(nameTag(view, pet, state, vw, vh));
                 }
                 if (typeof env.renderDesktopMenu === "function") {
-                    const menuNode = env.renderDesktopMenu(view, vw, vh);
+                    const menuNode = env.renderDesktopMenu(view, vw, vh, desktop ? pets[0] : null);
                     if (menuNode) layers.push(menuNode);
                 }
                 return ui.box({ key: "dspet-overlay-root", w: "full", h: "full" }, layers);
@@ -1002,7 +1065,7 @@ function createOverlay(env) {
         );
     }
 
-    return { render };
+    return { render, desktopBubbleSize };
 }
 
 module.exports = { createOverlay };

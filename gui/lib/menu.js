@@ -116,6 +116,7 @@ function createMenu(env) {
     let desktop = null;
 
     function notifyDesktopMenu() {
+        if (typeof env.syncDesktopMenuLayout === "function") env.syncDesktopMenuLayout();
         if (env.menuChanged && typeof env.menuChanged.Fire === "function") env.menuChanged.Fire();
     }
 
@@ -238,7 +239,26 @@ function createMenu(env) {
         );
     }
 
-    function renderDesktop(view, width, height) {
+    function pageContentHeight(page, stackLen) {
+        const rowH = 28;
+        const sepSpace = 9;
+        let contentH = 4;
+        if (stackLen > 0) contentH += rowH + sepSpace;
+        for (const item of page.items || []) {
+            contentH += item.kind === "separator" ? sepSpace : rowH;
+        }
+        return contentH;
+    }
+
+    function desktopMenuSize() {
+        if (!desktop) return null;
+        const heights = [pageContentHeight(desktop.root, 0)];
+        const page = currentPage();
+        if (page && page !== desktop.root) heights.push(pageContentHeight(page, desktop.stack.length));
+        return { width: 236, height: Math.max(...heights) };
+    }
+
+    function renderDesktop(view, width, height, pet) {
         if (!desktop || width <= 0 || height <= 0) return null;
         const page = currentPage();
         if (!page) return null;
@@ -279,9 +299,15 @@ function createMenu(env) {
         }
         const maxPanelH = Math.max(120, height - margin * 2);
         const panelH = Math.min(contentH, maxPanelH);
-        const panelX = clamp(desktop.x - panelW - 8, margin, Math.max(margin, width - panelW - margin));
+        // `desktop.x/y` is relative to the pet's top-left so the menu stays anchored when the
+        // dynamic aux window is resized or moved around the pet.
+        const petX = pet && Number.isFinite(pet.x) ? pet.x : 0;
+        const petY = pet && Number.isFinite(pet.y) ? pet.y : 0;
+        const anchorX = petX + desktop.x;
+        const anchorY = petY + desktop.y;
+        const panelX = clamp(anchorX - panelW - 8, margin, Math.max(margin, width - panelW - margin));
         const panelY = clamp(
-            Math.min(desktop.y - 8, height - margin - panelH),
+            Math.min(anchorY - 8, height - margin - panelH),
             margin,
             Math.max(margin, height - panelH - margin)
         );
@@ -329,7 +355,7 @@ function createMenu(env) {
         return Math.min(max, Math.max(min, value));
     }
 
-    return { open, openDesktop, closeDesktop, isDesktopOpen, renderDesktop };
+    return { open, openDesktop, closeDesktop, isDesktopOpen, renderDesktop, desktopMenuSize };
 }
 
 module.exports = { createMenu };
