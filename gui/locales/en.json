@@ -199,6 +199,7 @@
   "settings.flightTilt.description": "Lean into a throw while flying through the window.",
   "settings.petShadow.title": "Pet shadow",
   "settings.petShadow.description": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged.",
+  "settings.petShadow.descriptionUnsupported": "Shadow style for the pet inside the OpenCode window. Message bubbles are unchanged. This OpenCode host is older than contract 1.24, so Drop shows no pet shadow.",
   "settings.petShadow.blob": "Blob shadow",
   "settings.petShadow.drop": "Drop shadow",
   "settings.throwPower.title": "Throw power",

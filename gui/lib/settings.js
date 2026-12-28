@@ -211,7 +211,14 @@ function createSettings(env) {
             switchRow("dspet-rigid-drag", "settings.rigidDrag.title", "settings.rigidDrag.description", "rigidDrag"),
             switchRow("dspet-flight-tilt", "settings.flightTilt.title", "settings.flightTilt.description", "flightTilt"),
             ui.settingsRow(
-                { id: "dspet-pet-shadow", title: t("settings.petShadow.title"), description: t("settings.petShadow.description") },
+                {
+                    id: "dspet-pet-shadow",
+                    title: t("settings.petShadow.title"),
+                    description:
+                        cfg.petShadow === "drop" && env.hostSupportsMediaShadow !== true
+                            ? t("settings.petShadow.descriptionUnsupported")
+                            : t("settings.petShadow.description"),
+                },
                 ui.box({ key: "dspet-pet-shadow-select", w: 180 }, [
                     ui.select({
                         key: "dspet-pet-shadow-control",

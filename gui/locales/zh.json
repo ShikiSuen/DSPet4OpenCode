@@ -199,6 +199,7 @@
   "settings.flightTilt.description": "被丢出去时身体跟着飞行方向倾斜。",
   "settings.petShadow.title": "宠物阴影",
   "settings.petShadow.description": "OpenCode 窗口内宠物的阴影样式；消息气泡的阴影不受影响。",
+  "settings.petShadow.descriptionUnsupported": "OpenCode 窗口内宠物的阴影样式；消息气泡的阴影不受影响。当前 OpenCode 宿主早于 contract 1.24，选择“投影”时不会显示宠物阴影。",
   "settings.petShadow.blob": "团影",
   "settings.petShadow.drop": "投影",
   "settings.throwPower.title": "抛掷力度",
