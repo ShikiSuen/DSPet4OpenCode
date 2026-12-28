@@ -60,6 +60,48 @@ function estimateBubble(text, fontSize, maxInner) {
     return { lines: Math.max(1, lines), widest: Math.min(maxInner, Math.ceil(widest)) };
 }
 
+const HIT_COLS = 16;
+const HIT_ROWS = 12;
+const hitGridCache = new Map();
+
+function parseHitRows(rows) {
+    if (typeof rows !== "string" || rows.length !== HIT_COLS * 4 * HIT_ROWS) return null;
+    const rects = [];
+    for (let y = 0; y < HIT_ROWS; y++) {
+        const bits = parseInt(rows.slice(y * 4, y * 4 + 4), 16);
+        let x = 0;
+        while (x < HIT_COLS) {
+            if ((bits & (1 << x)) === 0) {
+                x += 1;
+                continue;
+            }
+            const x0 = x;
+            while (x < HIT_COLS && (bits & (1 << x)) !== 0) x += 1;
+            rects.push([x0, y, x, y + 1]);
+        }
+    }
+    return rects;
+}
+
+function petHitRects(pet, anim) {
+    const def = env.catalog && env.catalog.animations ? env.catalog.animations[anim] : null;
+    const rows = def && typeof def.hitRows === "string" ? def.hitRows : "";
+    let grid = hitGridCache.get(rows);
+    if (grid === undefined) {
+        grid = parseHitRows(rows);
+        hitGridCache.set(rows, grid);
+    }
+    if (!grid || grid.length === 0) {
+        return [{ left: 0, top: 0, w: pet.w, h: pet.h }];
+    }
+    return grid.map(([x0, y0, x1, y1]) => ({
+        left: (pet.w * x0) / HIT_COLS,
+        top: (pet.h * y0) / HIT_ROWS,
+        w: (pet.w * (x1 - x0)) / HIT_COLS,
+        h: (pet.h * (y1 - y0)) / HIT_ROWS,
+    }));
+}
+
 function bubbleColor(kind) {
     switch (kind) {
         case "thought":
@@ -362,13 +404,13 @@ function createOverlay(env) {
         return env.lastViewport;
     }
 
-    function handleDrag(ev, petId) {
+    function handleDrag(ev, petId, hitAnim) {
         const phase = ev.phase;
         const dx = typeof ev.dx === "number" ? ev.dx : 0;
         const dy = typeof ev.dy === "number" ? ev.dy : 0;
         const desktop = desktopMode();
         if (phase === "down") {
-            env.drag = { petId, moved: false, travel: 0 };
+            env.drag = { petId, moved: false, travel: 0, hitAnim: hitAnim || "" };
             if (desktop && typeof env.beginDesktopDrag === "function") env.beginDesktopDrag(ev.x, ev.y);
             env.send({ type: "pointer", petId, event: { phase: "drag_down", dx: desktop ? 0 : dx, dy: desktop ? 0 : dy } });
             return;
@@ -461,9 +503,77 @@ function createOverlay(env) {
         const x = width > 0 ? clamp(pet.x, 0, Math.max(0, width - pet.w)) : pet.x;
         const y = height > 0 ? clamp(pet.y, 0, Math.max(0, height - pet.h)) : pet.y;
         const cursor = pet.behavior === "dragging" ? "grabbing" : "grab";
+        const desktop = desktopMode();
+        const frozenAnim =
+            env.drag && env.drag.petId === pet.id && typeof env.drag.hitAnim === "string" && env.drag.hitAnim
+                ? env.drag.hitAnim
+                : "";
+        const hitAnim = frozenAnim || pet.anim;
+        const onPress = view.Handler(() => {
+            if (Date.now() < env.suppressClickUntil) return;
+            env.send({ type: "pointer", petId: pet.id, event: { phase: "click" } });
+        });
+        const onDrag = view.Handler((ev) => handleDrag(ev, pet.id, hitAnim));
+        const onHover = view.Handler((ev) => {
+            if (ev.entered) {
+                env.setHovered(pet.id);
+            } else if (env.getHovered() === pet.id) {
+                env.setHovered(null);
+            }
+        });
+        const media =
+            pet.videoId != null
+                ? ui.video({
+                      key: "dspet-clip-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
+                      video: pet.videoId,
+                      poster: previewFile(),
+                      w: pet.w,
+                      h: pet.h,
+                      fit: "contain",
+                      shadow: mediaShadow(),
+                      playing: true,
+                      muted: true,
+                      loop: true,
+                  })
+                : ui.image({
+                      key: "dspet-clip-image-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
+                      image: pet.imageId,
+                      w: pet.w,
+                      h: pet.h,
+                      fit: "contain",
+                      shadow: mediaShadow(),
+                  });
         // The host's onDrag handler only runs on standard nodes such as ui.box (ui.frame
         // drops it), while onContextMenu exists only on ui.frame. Nest them: the outer
-        // frame handles right-clicks and transforms, the inner box handles press/drag/hover.
+        // frame handles right-clicks and transforms, the inner boxes handle press/drag/hover.
+        // In the transparent desktop window, only the sprite's alpha silhouette cells are
+        // interactive so clicks over transparent pixels reach the windows underneath.
+        const children = [];
+        if (desktop) {
+            children.push(ui.box({ key: "dspet-clip-box-" + pet.id, w: "full", h: "full" }, [media]));
+            const rects = petHitRects(pet, hitAnim);
+            rects.forEach((rect, index) => {
+                children.push(
+                    ui.box(
+                        {
+                            key: "dspet-hit-" + pet.id + "-" + index,
+                            pin: { left: rect.left, top: rect.top },
+                            w: rect.w,
+                            h: rect.h,
+                            cursor,
+                            onPress,
+                            onDrag,
+                            onHover,
+                        },
+                        []
+                    )
+                );
+            });
+        } else {
+            children.push(
+                ui.box({ key: "dspet-hit-" + pet.id, w: "full", h: "full", cursor, onPress, onDrag, onHover }, [media])
+            );
+        }
         return ui.frame(
             {
                 key: "dspet-pet-" + pet.id,
@@ -482,51 +592,7 @@ function createOverlay(env) {
                     env.openContextMenu(pet.id, point.x, point.y);
                 }),
             },
-            [
-                ui.box(
-                    {
-                        key: "dspet-hit-" + pet.id,
-                        w: "full",
-                        h: "full",
-                        cursor,
-                        onPress: view.Handler(() => {
-                            if (Date.now() < env.suppressClickUntil) return;
-                            env.send({ type: "pointer", petId: pet.id, event: { phase: "click" } });
-                        }),
-                        onDrag: view.Handler((ev) => handleDrag(ev, pet.id)),
-                        onHover: view.Handler((ev) => {
-                            if (ev.entered) {
-                                env.setHovered(pet.id);
-                            } else if (env.getHovered() === pet.id) {
-                                env.setHovered(null);
-                            }
-                        }),
-                    },
-                    [
-                        pet.videoId != null
-                            ? ui.video({
-                                  key: "dspet-clip-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
-                                  video: pet.videoId,
-                                  poster: previewFile(),
-                                  w: pet.w,
-                                  h: pet.h,
-                                  fit: "contain",
-                                  shadow: mediaShadow(),
-                                  playing: true,
-                                  muted: true,
-                                  loop: true,
-                              })
-                            : ui.image({
-                                  key: "dspet-clip-image-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
-                                  image: pet.imageId,
-                                  w: pet.w,
-                                  h: pet.h,
-                                  fit: "contain",
-                                  shadow: mediaShadow(),
-                              }),
-                    ]
-                ),
-            ]
+            children
         );
     }
 

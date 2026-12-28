@@ -14,7 +14,10 @@ handful of newer clips may be absent from the mirror; pre-encoded copies
 already committed under `gui/assets/anim/` are kept and included when their
 source is unavailable.
 
-For non-macOS platforms OpenCode uses animated WebP via `ui.image`.  Pass
+For non-macOS platforms OpenCode uses animated WebP via `ui.image`.  Each
+animation also records a compact 16x12 alpha-cell mask (`hitRows`) from its WebP
+fallback (when `ffmpeg` is available) so the desktop pet window can pass clicks
+through the sprite's transparent pixels.  Pass
 `--webm-source` pointing at dsh-pet's original `assets/webm/` directory to
 sample the original 24 fps at 6 fps (every 4th frame, frame-dropped) and store
 it at 12 fps (2x playback speed, duration halved) with WebP q30 into the sibling
@@ -225,6 +228,9 @@ MOVE_PARAMS = {
 
 WIDTH = 640
 HEIGHT = 360
+HIT_COLS = 16
+HIT_ROWS = 12
+HIT_ALPHA = 16
 FPS = 24
 PLAYBACK_SPEED = 2
 WEBP_FPS = 12
@@ -232,6 +238,47 @@ WEBP_SAMPLE_FPS = 6
 WEBP_SAMPLE_STEP = FPS // WEBP_SAMPLE_FPS
 WEBP_QUALITY = 30
 PREVIEW = "assets/preview/idle_breathe.webp"
+
+
+def hit_rows(webp: Path) -> str:
+    """Return a compact 16x12 union alpha mask for a WebP clip as hex rows."""
+    if not webp.exists():
+        return ""
+    try:
+        raw = subprocess.check_output(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-i",
+                str(webp),
+                "-vf",
+                f"alphaextract,scale={HIT_COLS}:{HIT_ROWS}:flags=area",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "gray",
+                "-",
+            ],
+            stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    frame_size = HIT_COLS * HIT_ROWS
+    cells = [False] * frame_size
+    for offset in range(0, len(raw) - frame_size + 1, frame_size):
+        frame = raw[offset : offset + frame_size]
+        for index, value in enumerate(frame):
+            if value > HIT_ALPHA:
+                cells[index] = True
+    rows = []
+    for y in range(HIT_ROWS):
+        bits = 0
+        for x in range(HIT_COLS):
+            if cells[y * HIT_COLS + x]:
+                bits |= 1 << x
+        rows.append(f"{bits:04x}")
+    return "".join(rows)
 
 
 def belong_to_pools(slug: str) -> list[str]:
@@ -453,6 +500,7 @@ def main() -> int:
             "durationMs": int(round(duration * 1000)),
             "width": WIDTH,
             "height": HEIGHT,
+            "hitRows": hit_rows(webp_dest),
             "bytes": dest.stat().st_size,
         }
     if missing:

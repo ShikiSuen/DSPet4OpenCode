@@ -23,6 +23,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e007e007e007e007e007e007e003e00000",
       "bytes": 658964
     },
     "turn_look_around": {
@@ -39,6 +40,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c003c007e007e007e007e007e007e007e00000",
       "bytes": 643677
     },
     "drag_dangle": {
@@ -55,6 +57,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "008001c003c003e007e007e007e00fe007e007e007c00000",
       "bytes": 704121
     },
     "impact_dizzy": {
@@ -71,6 +74,7 @@
       "durationMs": 4521,
       "width": 640,
       "height": 360,
+      "hitRows": "000003e003e003e003e007e007e007e007e007e007c00000",
       "bytes": 1088949
     },
     "click_happy": {
@@ -87,6 +91,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "02e00fe007f00ff007f007e007e00fe007e007e007c00000",
       "bytes": 788105
     },
     "click_shy": {
@@ -103,6 +108,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003e007e007e007e007e007e007c00000",
       "bytes": 790946
     },
     "click_pout": {
@@ -119,6 +125,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c003c007e007e007e007e007e007e003e00000",
       "bytes": 577606
     },
     "click_tickle": {
@@ -135,6 +142,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007c007e007e007e007e007e003c00000",
       "bytes": 646030
     },
     "click_wave": {
@@ -151,6 +159,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008001c003c007e007e007e007e007e007e007c00000",
       "bytes": 670054
     },
     "move_crab_walk": {
@@ -167,6 +176,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001e003e007e007f007f007e00fe007e007c00000",
       "bytes": 842427
     },
     "move_float_march": {
@@ -183,6 +193,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003c007e007e007e007e007e007c00000",
       "bytes": 872733
     },
     "move_run_loop": {
@@ -199,6 +210,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e007f007f00ff80ff80ff80ff80ff80060",
       "bytes": 842296
     },
     "whisper_wipe": {
@@ -215,6 +227,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e003e007e007e007e007e007e007c00000",
       "bytes": 581532
     },
     "whisper_spaced_out": {
@@ -231,6 +244,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008001c003c007e007e007e007e007e007e007c00000",
       "bytes": 537616
     },
     "whisper_screen": {
@@ -247,6 +261,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00000",
       "bytes": 575165
     },
     "work_thinking": {
@@ -263,6 +278,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000020007c003e007e007f007f007e007e007e007c00000",
       "bytes": 659282
     },
     "work_working": {
@@ -279,6 +295,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "05a007f007f007e003c007e007e007e007e007e003c00000",
       "bytes": 736653
     },
     "work_organizing": {
@@ -295,6 +312,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e001c00000",
       "bytes": 575799
     },
     "work_waiting": {
@@ -311,6 +329,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000003001f003f007e007e007e007e007e007e003c00000",
       "bytes": 724135
     },
     "work_success": {
@@ -327,6 +346,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "03a007e00ff007f00ff00ff007e00fe007e007e007c00000",
       "bytes": 752297
     },
     "work_error": {
@@ -343,6 +363,7 @@
       "durationMs": 2458,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008001f003f003f007e007e007e007e007e007c00000",
       "bytes": 294187
     },
     "balance_full": {
@@ -359,6 +380,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000ff00ff81ff81ff80ff00ff00ff00ff01ff81ff80ff0",
       "bytes": 908103
     },
     "balance_rich": {
@@ -375,6 +397,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000018005f007f007f81ff007f00ff807f007e007e00280",
       "bytes": 785850
     },
     "balance_normal": {
@@ -391,6 +414,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007f007f007f007f007f007e00000",
       "bytes": 622683
     },
     "balance_low": {
@@ -407,6 +431,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 540067
     },
     "balance_empty": {
@@ -423,6 +448,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007c007e007e007e007e007e007e000e0",
       "bytes": 615729
     },
     "balance_zero": {
@@ -439,6 +465,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007f007f007f007f007f00180",
       "bytes": 731615
     },
     "sleep_start": {
@@ -455,6 +482,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007c007e007e007e007e007e007e00000",
       "bytes": 527280
     },
     "sleep_loop": {
@@ -471,6 +499,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000030003000b001e003e003e007e007e007e007e00000",
       "bytes": 409256
     },
     "sleep_wake": {
@@ -487,6 +516,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007f007f00660",
       "bytes": 595480
     },
     "fidget_hum": {
@@ -501,6 +531,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "1c001c000dc00ff807f807f007f007e007e007e007c00000",
       "bytes": 873657
     },
     "fidget_stretch": {
@@ -515,6 +546,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c003c007e007e007e007e007e007e007c00000",
       "bytes": 610739
     },
     "fidget_tap_desk": {
@@ -529,6 +561,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003e007e007e007e007e007e003c00000",
       "bytes": 598150
     },
     "fidget_squat": {
@@ -543,6 +576,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008003c003c003c007e007e007e007e007e007e00180",
       "bytes": 367494
     },
     "fidget_yawn": {
@@ -557,6 +591,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00000",
       "bytes": 663763
     },
     "fidget_doze": {
@@ -571,6 +606,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000070007c003c003e007e007e007e007e007e003e00000",
       "bytes": 649383
     },
     "fidget_curtsy": {
@@ -585,6 +621,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e003e007e007e007e007e007e007e00100",
       "bytes": 558561
     },
     "fidget_startle": {
@@ -599,6 +636,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008001c003c007c007e007e007e007e007e003c00000",
       "bytes": 478825
     },
     "fidget_spin": {
@@ -613,6 +651,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008003c003c007e007e00fe00ff00fe00fe007c00000",
       "bytes": 826360
     },
     "fidget_caught_snacking": {
@@ -627,6 +666,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000018003c003c007e007e007e007e007e007e007c00000",
       "bytes": 672287
     },
     "fidget_tail_slap": {
@@ -641,6 +681,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003e007e007e007e007e007e00fc00000",
       "bytes": 587718
     },
     "fidget_doze_wake": {
@@ -655,6 +696,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000018001c003e007e007e007e00fe007e007e007e00000",
       "bytes": 686475
     },
     "fidget_mirror": {
@@ -669,6 +711,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038007c007c007e007e007e00fe00fe007c00000",
       "bytes": 753218
     },
     "fidget_try_dresses": {
@@ -683,6 +726,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008003c003e007e007e00fe00ff00fe007e007e00000",
       "bytes": 719378
     },
     "fidget_jot": {
@@ -697,6 +741,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007f007e007e007e007c00000",
       "bytes": 676396
     },
     "fidget_code": {
@@ -711,6 +756,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 604567
     },
     "fidget_fan": {
@@ -725,6 +771,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000010001c003c007e007f007f00ff00ff00ff007f00000",
       "bytes": 779936
     },
     "fidget_brush_teeth": {
@@ -739,6 +786,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007e00360",
       "bytes": 658888
     },
     "play_rubiks": {
@@ -753,6 +801,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e007e007e007e007e007e007e007c00000",
       "bytes": 681088
     },
     "play_toy_car": {
@@ -767,6 +816,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003e007e007e007f007f007f007e000e0",
       "bytes": 710322
     },
     "play_bubbles": {
@@ -781,6 +831,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000007801f803f807f807f807f007f007e007e007c00000",
       "bytes": 705714
     },
     "play_jump_smash": {
@@ -795,6 +846,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "07f00ff81fe017f00ff80ff007f00fe007e007e007c00000",
       "bytes": 892395
     },
     "play_gamer_rage": {
@@ -809,6 +861,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007f00070",
       "bytes": 837867
     },
     "play_water_gun": {
@@ -823,6 +876,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007ec7fff7fff5ff71fff5ffe4e3c",
       "bytes": 785941
     },
     "play_violin": {
@@ -837,6 +891,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e007f007f007f00ff80ff007e003f00020",
       "bytes": 869052
     },
     "play_blue_whale": {
@@ -851,6 +906,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000003e007f007f00ff80ff80ff80ff807f807f007c00000",
       "bytes": 728808
     },
     "play_maid_dance": {
@@ -865,6 +921,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000010003c003c007c007e007e00fe00fe00fe007e00000",
       "bytes": 829895
     },
     "play_sway_dance": {
@@ -879,6 +936,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e00fe00fe00fe007e007c00000",
       "bytes": 795193
     },
     "play_otaku_dance": {
@@ -893,6 +951,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c003c007e007e007e007e007e007e007c00000",
       "bytes": 841867
     },
     "play_balloon": {
@@ -907,6 +966,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00007dfe3fff7fffffffffffffff7fffffff7fff7ffefffe",
       "bytes": 1192058
     },
     "play_animals": {
@@ -921,6 +981,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000fec0ffc3ffc3ffc3ffc3ffc3ffc1ffc1ffc1ffc07f0",
       "bytes": 1529598
     },
     "play_kite": {
@@ -935,6 +996,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0ff81ff81ff81ffc0ff807f807f807f807f807f007e00000",
       "bytes": 1143010
     },
     "play_gift": {
@@ -949,6 +1011,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008003f003f007f007e007e00ff00ff007f007f00070",
       "bytes": 794893
     },
     "play_doves": {
@@ -963,6 +1026,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "078007f00ff01ff81ff80ff807f00fe00fe007e007c00000",
       "bytes": 752527
     },
     "play_cards": {
@@ -977,6 +1041,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007f007f007e007e007e003c00000",
       "bytes": 694395
     },
     "play_top": {
@@ -991,6 +1056,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003e007f007f007f007f007f007f003f00180",
       "bytes": 769914
     },
     "play_flute": {
@@ -1005,6 +1071,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000ff81ffc3ffc3ffc3ffc1ffc0ff807f007f007e00000",
       "bytes": 1154985
     },
     "play_butterflies": {
@@ -1019,6 +1086,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "e11fffffffff3ffc3ffafffffffffffffff8fff00ff00000",
       "bytes": 1298268
     },
     "play_cat": {
@@ -1033,6 +1101,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00000",
       "bytes": 581837
     },
     "play_flowers": {
@@ -1047,6 +1116,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000007e007f00ff01ff01ff01ff01ff01ff00ff00ff002c0",
       "bytes": 903172
     },
     "play_hobby_horse": {
@@ -1061,6 +1131,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "018003c007e007f007f00ff00ff01ff01ff007f00ff00ff0",
       "bytes": 1111601
     },
     "play_juggle": {
@@ -1075,6 +1146,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000001c001e003e007e007e007e007e007e007e007c00000",
       "bytes": 816153
     },
     "play_shuttlecock": {
@@ -1089,6 +1161,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000000c003e003e007e007e007e007e00fe007e007e00000",
       "bytes": 801533
     },
     "play_gomoku": {
@@ -1103,6 +1176,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008003c003c007e007e007e007e007e007e007c00000",
       "bytes": 765467
     },
     "play_swing": {
@@ -1117,6 +1191,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "024002c003e007e007e007e00fe00fe00ff00ff007e00000",
       "bytes": 955821
     },
     "food_rice_plain": {
@@ -1131,6 +1206,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007c007e007e007e007e007e007c00200",
       "bytes": 692993
     },
     "food_snack": {
@@ -1145,6 +1221,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000fcc6ffe7ffc7ff87ff87ffe3ff83ff87ffc1ffe2ff8",
       "bytes": 1253105
     },
     "food_token": {
@@ -1159,6 +1236,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007f01ff81ff807e007e007c00000",
       "bytes": 891846
     },
     "food_breakfast": {
@@ -1173,6 +1251,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 683198
     },
     "food_lunch": {
@@ -1187,6 +1266,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003e007e007e007e007e007e007e007e00000",
       "bytes": 772127
     },
     "food_dinner": {
@@ -1201,6 +1281,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c003c007e007e007e00ff00ff81ff81ffc0000",
       "bytes": 1187110
     },
     "food_icecream": {
@@ -1215,6 +1296,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00040",
       "bytes": 761030
     },
     "food_crab": {
@@ -1229,6 +1311,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e00fe007a0",
       "bytes": 817441
     },
     "food_tanghulu": {
@@ -1243,6 +1326,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00000",
       "bytes": 703816
     },
     "food_noodles": {
@@ -1257,6 +1341,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003f003f807f807f807f807f807f007e007c00000",
       "bytes": 742534
     },
     "food_watermelon": {
@@ -1271,6 +1356,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 739350
     },
     "food_hotpot": {
@@ -1285,6 +1371,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007e000c0",
       "bytes": 712912
     },
     "season_leaves": {
@@ -1299,6 +1386,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00001fe01ff0fff3fffefffcfffeffff7ffeffff7fff7ffe",
       "bytes": 1159039
     },
     "season_midautumn": {
@@ -1313,6 +1401,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000300071c07be077e037e007e007e007e007e007e00000",
       "bytes": 808058
     },
     "season_snowman": {
@@ -1327,6 +1416,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000003c007c00fc00fe00fe00fe00fe00fe00fe003c0",
       "bytes": 756976
     },
     "season_fireworks": {
@@ -1341,6 +1431,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0ffc7ffe7ffe7ffffffe7ffe7ffc3ffc1ff80ff80ff803e0",
       "bytes": 2122177
     },
     "season_zongzi": {
@@ -1355,6 +1446,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e003c00000",
       "bytes": 677407
     },
     "season_niangao": {
@@ -1369,6 +1461,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e003c00000",
       "bytes": 667988
     },
     "season_qingtuan": {
@@ -1383,6 +1476,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 598300
     },
     "season_labacongee": {
@@ -1397,6 +1491,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003e007e007e007e007e007e003c00000",
       "bytes": 700515
     },
     "season_chongyangcake": {
@@ -1411,6 +1506,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e007c00000",
       "bytes": 716867
     },
     "season_redpacket": {
@@ -1425,6 +1521,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e003c00000",
       "bytes": 695934
     },
     "season_fu": {
@@ -1439,6 +1536,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007f007e007e007f007f00000",
       "bytes": 740683
     },
     "season_qixi_needle": {
@@ -1453,6 +1551,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000000c019c033e03be007e00fe00ff007f007f003e00000",
       "bytes": 758917
     },
     "season_lion_dance": {
@@ -1467,6 +1566,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000003e007e007e007e007e007e007e007e007e003c00000",
       "bytes": 934327
     },
     "season_halloween": {
@@ -1481,6 +1581,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038007c007e007e007e007e007e007e007e00000",
       "bytes": 723925
     },
     "season_chrysanthemum": {
@@ -1495,6 +1596,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e003c00000",
       "bytes": 715914
     },
     "season_river_lantern": {
@@ -1509,6 +1611,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007e007e007e007e007e007e003c00000",
       "bytes": 579972
     },
     "season_ghost": {
@@ -1523,6 +1626,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000008007c00ff00ff00ff00fe00ff00ff00ff007d000c0",
       "bytes": 637073
     },
     "season_christmas": {
@@ -1537,6 +1641,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000022007f007f00ff00ff80ff81ff81ff81ff80ffc03fc",
       "bytes": 1333428
     },
     "season_sky_lantern": {
@@ -1551,6 +1656,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00e001e001f003e007f007e007e007e007e007e007c00080",
       "bytes": 901151
     },
     "season_tangyuan": {
@@ -1565,6 +1671,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000000038003c007c007e007e007e007e007e007c00000",
       "bytes": 656947
     },
     "season_dumpling": {
@@ -1579,6 +1686,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000018003c007c007e007e007e007e00fe00fe007e00060",
       "bytes": 832378
     },
     "text_what_to_eat": {
@@ -1593,6 +1701,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "000039187bfc7ffe7ffe7ffe17fc07f007e007e007c00000",
       "bytes": 1051048
     },
     "text_deep_thought": {
@@ -1607,6 +1716,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "00000c801ffc1ffc3ff83ffc3ffc07e007e007e007c00000",
       "bytes": 768685
     },
     "extra_happy_run": {
@@ -1623,6 +1733,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003c007e007e007e007e007e003c00000",
       "bytes": 1415665
     },
     "extra_impatient_run": {
@@ -1639,6 +1750,7 @@
       "durationMs": 5021,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001e603e00ff00ff007e00fe00fc007c003c00000",
       "bytes": 1900257
     },
     "extra_expect_meal": {
@@ -1655,6 +1767,7 @@
       "durationMs": 2562,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c007e007e007e007e007e007e003c00000",
       "bytes": 798246
     },
     "extra_eat_bowl": {
@@ -1671,6 +1784,7 @@
       "durationMs": 2562,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003c007e007e007e007e007e003c00000",
       "bytes": 823809
     },
     "extra_eat_riceball": {
@@ -1687,6 +1801,7 @@
       "durationMs": 2562,
       "width": 640,
       "height": 360,
+      "hitRows": "0000000001c003c003c007e007e007e007e00fe003c00000",
       "bytes": 801937
     }
   },
