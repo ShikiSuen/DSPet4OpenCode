@@ -61,10 +61,11 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 
 ```json
 {"type":"work","status":"thinking","reasoning":"They want a regression test for the reset rule. A fake clock…","sessionId":"ses_...","title":"Fix login"}
-{"type":"work","status":"working","detail":"bash","sessionId":"ses_...","title":"Fix login"}
+{"type":"work","status":"working","command":"cargo test --workspace","sessionId":"ses_...","title":"Fix login"}
+{"type":"work","status":"waiting","question":"Which directory should the tests live in?…","sessionId":"ses_...","title":"Fix login"}
 ```
 
-`status`：`idle`、`thinking`、`working`、`organizing`、`waiting`、`success`、`error`（也接受 `result`、`tool`、`approval`、`done`、`failed` 等別名）。`detail` 目前 GUI 未提供工具名，可省略。`reasoning` 僅在 `thinking` 時使用：GUI 會把目前 reasoning block 的前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在 thinking 的 persistent 氣泡直接顯示它；沒有 `reasoning` 時退回預設思考文案，離開 `thinking` 或 `idle` 即清除。更新 `detail`／`reasoning` 只換氣泡文字，不重播工作動畫。進行中狀態循環播放並顯示 persistent 氣泡；`success`／`error` 是一次性動畫 + 10 秒氣泡。睡眠中忽略。
+`status`：`idle`、`thinking`、`working`、`organizing`、`waiting`、`success`、`error`（也接受 `result`、`tool`、`approval`、`done`、`failed` 等別名）。`detail` 目前 GUI 未提供工具名，可省略。`reasoning` 僅在 `thinking` 時使用：GUI 會把目前 reasoning block 的前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在 thinking 的 persistent 氣泡直接顯示它；沒有 `reasoning` 時退回預設思考文案，離開 `thinking` 或 `idle` 即清除。`command` 僅在 `working` 時使用：GUI 會把目前執行的 shell／bash 命令字串前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在 working 的 persistent 氣泡直接顯示它；沒有 `command` 時退回 `work_bubble` 預設文案，離開 `working` 即清除。`question` 僅在 `waiting` 時使用：GUI 會把 `form.created` 的問題內容或 `permission.asked` 的提示前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在等待決策的 persistent 氣泡中附在催促文案之後。`waiting` 的 persistent 氣泡 kind 為 `decision`，由 GUI 以半透明橙色底、白字顯示並催促使用者盡快決策。更新 `detail`／`reasoning`／`command`／`question` 只換氣泡文字，不重播工作動畫。進行中狀態循環播放並顯示 persistent 氣泡；`success`／`error` 是一次性動畫 + 10 秒氣泡。睡眠中忽略。
 
 ### 動作
 

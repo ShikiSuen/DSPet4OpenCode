@@ -66,6 +66,8 @@ function bubbleColor(kind) {
             return "status-info";
         case "status":
             return "accent";
+        case "decision":
+            return "#ffffffff";
         case "reminder":
             return "status-warning";
         case "sleep":
@@ -79,6 +81,99 @@ function bubbleColor(kind) {
         default:
             return "accent";
     }
+}
+
+function bubbleTextColor(kind) {
+    return kind === "decision" ? "#ffffffff" : "text-strong";
+}
+
+function bubbleFill(kind) {
+    return kind === "decision" ? "#ff8c00bf" : "surface-2";
+}
+
+function bubbleBorder(kind) {
+    return kind === "decision" ? "#ffb24dcc" : "border-base";
+}
+
+function bubbleTailNode(ui, bubble, bubbleW, bubbleH, left, top, pet) {
+    const fill = bubbleFill(bubble.kind);
+    const border = bubbleBorder(bubble.kind);
+    const petCenterX = pet.x + pet.w / 2;
+    const petCenterY = pet.y + pet.h / 2;
+    const bubbleRight = left + bubbleW;
+    const bubbleBottom = top + bubbleH;
+    const dx = petCenterX < left ? petCenterX - left : petCenterX > bubbleRight ? petCenterX - bubbleRight : 0;
+    const dy = petCenterY < top ? petCenterY - top : petCenterY > bubbleBottom ? petCenterY - bubbleBottom : 0;
+    let direction;
+    if (dx === 0 && dy === 0) {
+        const ox = petCenterX - (left + bubbleW / 2);
+        const oy = petCenterY - (top + bubbleH / 2);
+        if (Math.abs(oy) >= Math.abs(ox)) direction = oy >= 0 ? "down" : "up";
+        else direction = ox >= 0 ? "right" : "left";
+    } else if (Math.abs(dy) >= Math.abs(dx)) {
+        direction = dy > 0 ? "down" : "up";
+    } else {
+        direction = dx > 0 ? "right" : "left";
+    }
+
+    // The tail is an outlined spike drawn with ui.canvas so the outline really
+    // comes out of the bubble toward the pet instead of being a detached diamond.
+    const vertical = direction === "down" || direction === "up";
+    const halfBase = vertical ? 8 : 6;
+    const cross = 20;
+    const along = 13;
+    const center = cross / 2;
+    const extend = 10;
+    const t = 1 / (extend + 1); // 1px overlap inside the body, then 10px outside.
+    const lo = center - halfBase * (1 - t);
+    const hi = center + halfBase * (1 - t);
+    let pin;
+    let w;
+    let h;
+    let polygon;
+    let outline;
+    if (direction === "down") {
+        const anchor = clamp(petCenterX - left, Math.min(20, bubbleW / 2), Math.max(Math.min(20, bubbleW / 2), bubbleW - Math.min(20, bubbleW / 2)));
+        w = cross;
+        h = along;
+        pin = { left: anchor - cross / 2, top: bubbleH - 2 };
+        polygon = [[center - halfBase, 1], [center + halfBase, 1], [center, 12]];
+        outline = [[lo, 2], [center, 12], [hi, 2]];
+    } else if (direction === "up") {
+        const anchor = clamp(petCenterX - left, Math.min(20, bubbleW / 2), Math.max(Math.min(20, bubbleW / 2), bubbleW - Math.min(20, bubbleW / 2)));
+        w = cross;
+        h = along;
+        pin = { left: anchor - cross / 2, top: -11 };
+        polygon = [[center - halfBase, 12], [center + halfBase, 12], [center, 1]];
+        outline = [[lo, 11], [center, 1], [hi, 11]];
+    } else if (direction === "left") {
+        const margin = Math.min(18, bubbleH / 2);
+        const anchor = clamp(petCenterY - top, margin, Math.max(margin, bubbleH - margin));
+        w = along;
+        h = cross;
+        pin = { left: -11, top: anchor - cross / 2 };
+        polygon = [[12, center - halfBase], [12, center + halfBase], [1, center]];
+        outline = [[11, lo], [1, center], [11, hi]];
+    } else {
+        const margin = Math.min(18, bubbleH / 2);
+        const anchor = clamp(petCenterY - top, margin, Math.max(margin, bubbleH - margin));
+        w = along;
+        h = cross;
+        pin = { left: bubbleW - 2, top: anchor - cross / 2 };
+        polygon = [[1, center - halfBase], [1, center + halfBase], [12, center]];
+        outline = [[2, lo], [12, center], [2, hi]];
+    }
+    return ui.canvas({
+        key: "bubble-tail",
+        pin,
+        w,
+        h,
+        viewBox: [w, h],
+        shapes: [
+            { kind: "polygon", points: polygon, fill },
+            { kind: "polyline", points: outline, color: border, width: 1, cap: "round", join: "round" },
+        ],
+    });
 }
 
 function createOverlay(env) {
@@ -263,36 +358,22 @@ function createOverlay(env) {
         const belowTop = pet.y + pet.h + 10;
         const safeTop = Math.min(44, Math.max(8, height * 0.06));
         let top;
-        let tailDown;
         if (aboveTop >= safeTop) {
             top = aboveTop;
-            tailDown = true;
         } else if (belowTop + bubbleH <= height - 8) {
             top = belowTop;
-            tailDown = false;
         } else {
             top = clamp(aboveTop, 8, Math.max(8, height - bubbleH - 8));
-            tailDown = top + bubbleH <= pet.y;
         }
-        const tail = ui.box({
-            key: "bubble-tail",
-            pin: { left: bubbleW / 2 - 5, top: tailDown ? bubbleH - 9 : -4 },
-            w: 10,
-            h: 10,
-            rotate: 45,
-            radius: 2,
-            fill: "surface-2",
-            border: "border-base",
-            borderWidth: 1,
-        });
+        const tail = bubbleTailNode(ui, bubble, bubbleW, bubbleH, left, top, pet);
         const body = ui.box(
             {
                 key: "bubble-body",
                 pin: { left: 0, top: 0 },
                 w: bubbleW,
                 h: bubbleH,
-                fill: "surface-2",
-                border: "border-base",
+                fill: bubbleFill(bubble.kind),
+                border: bubbleBorder(bubble.kind),
                 borderWidth: 1,
                 radius: 12,
                 shadow: "floating",
@@ -313,7 +394,7 @@ function createOverlay(env) {
                         key: "bubble-text",
                         size: fontSize,
                         lineHeight,
-                        color: "text-strong",
+                        color: bubbleTextColor(bubble.kind),
                         w: Math.max(60, bubbleW - padSum - 2),
                         wrap: true,
                         maxLines: 8,
@@ -328,7 +409,7 @@ function createOverlay(env) {
                 w: bubbleW,
                 h: bubbleH,
             },
-            [tail, body]
+            [body, tail]
         );
     }
 

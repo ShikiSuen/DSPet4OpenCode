@@ -205,7 +205,7 @@
   "settings.bubbles.title": "Speech bubbles",
   "settings.bubbles.description": "Show lines, reminders and work status above the pet.",
   "settings.workSync.title": "Follow OpenCode activity",
-  "settings.workSync.description": "Show thinking (with the first ~100 characters of reasoning), working, waiting, done and error states for the active session.",
+  "settings.workSync.description": "Show thinking and working previews (first ~100 characters of reasoning or shell command), waiting prompts in orange with white text (including ~100 characters of the question), done and error states for the active session.",
 
   "settings.section.ai": "AI & whispers",
   "settings.whisperEnabled.title": "Idle chatter",

@@ -28,6 +28,8 @@ const SPRING_K: f64 = 300.0;
 const SPRING_C: f64 = 28.0;
 const MAX_BUBBLE_CHARS: usize = 240;
 const MAX_REASONING_CHARS: usize = 100;
+const MAX_COMMAND_CHARS: usize = 100;
+const MAX_QUESTION_CHARS: usize = 100;
 const MAX_MESSAGES: usize = 400;
 const WORK_STALE_MS: u64 = 180_000;
 
@@ -99,11 +101,21 @@ impl WorkStatus {
     }
 }
 
+fn work_bubble_kind(status: WorkStatus) -> &'static str {
+    if status == WorkStatus::Waiting {
+        "decision"
+    } else {
+        "status"
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 struct WorkState {
     status: WorkStatus,
     detail: Option<String>,
     reasoning: Option<String>,
+    command: Option<String>,
+    question: Option<String>,
     session_id: Option<String>,
     session_title: Option<String>,
     since: u64,
@@ -887,10 +899,14 @@ impl Engine {
                 status,
                 detail,
                 reasoning,
+                command,
+                question,
                 session_id,
                 title,
             } => {
-                self.handle_work(&status, detail, reasoning, session_id, title, now);
+                self.handle_work(
+                    &status, detail, reasoning, command, question, session_id, title, now,
+                );
             }
             Command::Action {
                 pet_id,
@@ -1086,6 +1102,8 @@ impl Engine {
             self.work.status = WorkStatus::Idle;
             self.work.detail = None;
             self.work.reasoning = None;
+            self.work.command = None;
+            self.work.question = None;
             for idx in 0..self.pets.len() {
                 let mode = self.pets[idx].mode.clone();
                 let is_sleeping =
@@ -1608,11 +1626,14 @@ impl Engine {
     // Work status
     // ---------------------------------------------------------------------
 
+    #[allow(clippy::too_many_arguments)]
     fn handle_work(
         &mut self,
         status: &str,
         detail: Option<String>,
         reasoning: Option<String>,
+        command: Option<String>,
+        question: Option<String>,
         session_id: Option<String>,
         title: Option<String>,
         now: u64,
@@ -1634,6 +1655,22 @@ impl Engine {
         } else {
             None
         };
+        let clean_command = if status_enum == WorkStatus::Working {
+            command
+                .map(|c| c.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|c| !c.is_empty())
+                .map(|c| content::truncate_chars(&c, MAX_COMMAND_CHARS))
+        } else {
+            None
+        };
+        let clean_question = if status_enum == WorkStatus::Waiting {
+            question
+                .map(|q| q.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter(|q| !q.is_empty())
+                .map(|q| content::truncate_chars(&q, MAX_QUESTION_CHARS))
+        } else {
+            None
+        };
         let title = title
             .map(|t| content::truncate_chars(t.trim(), 80))
             .filter(|t| !t.is_empty());
@@ -1648,10 +1685,14 @@ impl Engine {
         if status_enum == WorkStatus::Idle {
             let changed = self.work.status != WorkStatus::Idle
                 || self.work.detail.is_some()
-                || self.work.reasoning.is_some();
+                || self.work.reasoning.is_some()
+                || self.work.command.is_some()
+                || self.work.question.is_some();
             self.work.status = WorkStatus::Idle;
             self.work.detail = None;
             self.work.reasoning = None;
+            self.work.command = None;
+            self.work.question = None;
             self.work.since = now;
             if changed {
                 for idx in 0..self.pets.len() {
@@ -1680,10 +1721,14 @@ impl Engine {
         let status_changed = self.work.status != status_enum;
         let changed = status_changed
             || self.work.detail != clean_detail
-            || self.work.reasoning != clean_reasoning;
+            || self.work.reasoning != clean_reasoning
+            || self.work.command != clean_command
+            || self.work.question != clean_question;
         self.work.status = status_enum;
         self.work.detail = clean_detail.clone();
         self.work.reasoning = clean_reasoning;
+        self.work.command = clean_command;
+        self.work.question = clean_question;
         self.work.since = now;
         if !self.config.visible || self.pets.is_empty() {
             return;
@@ -1737,7 +1782,7 @@ impl Engine {
         pet.scale = 1.0;
         pet.impact_until = 0;
         let text = self.work_bubble_text(status);
-        self.set_bubble(idx, "status", &text, None, true, now);
+        self.set_bubble(idx, work_bubble_kind(status), &text, None, true, now);
         self.dirty = true;
     }
 
@@ -1747,12 +1792,21 @@ impl Engine {
                 return reasoning.to_owned();
             }
         }
+        if status == WorkStatus::Working {
+            if let Some(command) = self.work.command.as_deref() {
+                return command.to_owned();
+            }
+        }
+        if status == WorkStatus::Waiting {
+            return content::waiting_bubble(self.lang, self.work.question.as_deref());
+        }
         content::work_bubble(self.lang, status.as_str(), self.work.detail.as_deref())
     }
 
     fn update_work_bubble(&mut self, idx: usize, now: u64) {
         let text = self.work_bubble_text(self.work.status);
-        self.set_bubble(idx, "status", &text, None, true, now);
+        let kind = work_bubble_kind(self.work.status);
+        self.set_bubble(idx, kind, &text, None, true, now);
     }
 
     fn work_label(&self) -> Option<String> {
@@ -2878,6 +2932,8 @@ impl Engine {
                         self.work.status = WorkStatus::Idle;
                         self.work.detail = None;
                         self.work.reasoning = None;
+                        self.work.command = None;
+                        self.work.question = None;
                     }
                     if !self.pets[idx].is_asleep() {
                         self.finish_to_idle(idx, now);
@@ -3368,6 +3424,8 @@ mod tests {
                 status: "thinking".into(),
                 detail: None,
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: Some("Fix login".into()),
             },
@@ -3387,6 +3445,8 @@ mod tests {
                 status: "working".into(),
                 detail: Some("bash".into()),
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3402,6 +3462,8 @@ mod tests {
                 status: "success".into(),
                 detail: None,
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3436,6 +3498,8 @@ mod tests {
                 status: "thinking".into(),
                 detail: None,
                 reasoning: Some("First\n   thought ".into()),
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3453,6 +3517,8 @@ mod tests {
                 status: "thinking".into(),
                 detail: None,
                 reasoning: Some(long_text),
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3473,6 +3539,8 @@ mod tests {
                 status: "working".into(),
                 detail: Some("bash".into()),
                 reasoning: Some("ignored while working".into()),
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3491,6 +3559,8 @@ mod tests {
                 status: "thinking".into(),
                 detail: None,
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3502,6 +3572,142 @@ mod tests {
             snap.pets[0].bubble.as_ref().unwrap().text,
             content::work_bubble(engine.lang(), "thinking", None)
         );
+    }
+
+    #[test]
+    fn working_bubble_tracks_command_prefix_without_restarting_anim() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+
+        engine.handle_command(
+            Command::Work {
+                status: "working".into(),
+                detail: None,
+                reasoning: None,
+                command: Some("cargo\n  test   --workspace".into()),
+                question: None,
+                session_id: None,
+                title: None,
+            },
+            t,
+        );
+        engine.tick(t);
+        let snap = engine.snapshot();
+        let first_token = snap.pets[0].anim_token;
+        assert_eq!(snap.pets[0].anim, "work_working");
+        let bubble = snap.pets[0].bubble.as_ref().unwrap();
+        assert_eq!(bubble.text, "cargo test --workspace");
+        assert_eq!(bubble.kind, "status");
+
+        let long_command = format!("cargo test {}", "x".repeat(140));
+        engine.handle_command(
+            Command::Work {
+                status: "working".into(),
+                detail: None,
+                reasoning: None,
+                command: Some(long_command),
+                question: None,
+                session_id: None,
+                title: None,
+            },
+            t + 100,
+        );
+        engine.tick(t + 100);
+        let snap = engine.snapshot();
+        assert_eq!(
+            snap.pets[0].anim_token, first_token,
+            "command updates must not restart the work animation"
+        );
+        let text = &snap.pets[0].bubble.as_ref().unwrap().text;
+        assert_eq!(text.chars().count(), 100);
+        assert!(text.ends_with('…'));
+
+        engine.handle_command(
+            Command::Work {
+                status: "organizing".into(),
+                detail: None,
+                reasoning: None,
+                command: Some("ignored after the tool finishes".into()),
+                question: None,
+                session_id: None,
+                title: None,
+            },
+            t + 200,
+        );
+        engine.tick(t + 200);
+        let snap = engine.snapshot();
+        let bubble = snap.pets[0].bubble.as_ref().unwrap();
+        assert_eq!(
+            bubble.text,
+            content::work_bubble(engine.lang(), "organizing", None)
+        );
+    }
+
+    #[test]
+    fn waiting_bubble_uses_decision_kind_and_urgent_copy() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+
+        engine.handle_command(
+            Command::Work {
+                status: "waiting".into(),
+                detail: None,
+                reasoning: None,
+                command: None,
+                question: None,
+                session_id: None,
+                title: None,
+            },
+            t,
+        );
+        engine.tick(t);
+        let snap = engine.snapshot();
+        let first_token = snap.pets[0].anim_token;
+        let bubble = snap.pets[0].bubble.as_ref().unwrap();
+        assert_eq!(snap.pets[0].anim, "work_waiting");
+        assert_eq!(bubble.kind, "decision");
+        assert_eq!(
+            bubble.text,
+            content::work_bubble(engine.lang(), "waiting", None)
+        );
+
+        let long_question = format!("Which directory should I use?\n  {}", "x".repeat(140));
+        engine.handle_command(
+            Command::Work {
+                status: "waiting".into(),
+                detail: None,
+                reasoning: None,
+                command: None,
+                question: Some(long_question),
+                session_id: None,
+                title: None,
+            },
+            t + 100,
+        );
+        engine.tick(t + 100);
+        let snap = engine.snapshot();
+        assert_eq!(
+            snap.pets[0].anim_token, first_token,
+            "question updates must not restart the work animation"
+        );
+        let bubble = snap.pets[0].bubble.as_ref().unwrap();
+        assert_eq!(bubble.kind, "decision");
+        let normalized = format!("Which directory should I use? {}", "x".repeat(140));
+        let expected_question = content::truncate_chars(&normalized, 100);
+        assert_eq!(expected_question.chars().count(), 100);
+        assert_eq!(
+            bubble.text,
+            content::waiting_bubble(engine.lang(), Some(&expected_question))
+        );
+        assert!(bubble.text.ends_with('…'));
     }
 
     #[test]
@@ -3587,6 +3793,8 @@ mod tests {
                 status: "working".into(),
                 detail: Some("edit".into()),
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3639,6 +3847,8 @@ mod tests {
                 status: "working".into(),
                 detail: None,
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -3685,6 +3895,8 @@ mod tests {
                 status: "idle".into(),
                 detail: None,
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -4050,6 +4262,8 @@ mod tests {
                 status: "working".into(),
                 detail: Some("bash".into()),
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },
@@ -4204,6 +4418,8 @@ mod tests {
                 status: "working".into(),
                 detail: Some("bash".into()),
                 reasoning: None,
+                command: None,
+                question: None,
                 session_id: None,
                 title: None,
             },

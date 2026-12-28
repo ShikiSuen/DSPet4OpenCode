@@ -477,6 +477,18 @@ pub fn greeting_line(lang: Lang, rng: &mut Rng) -> String {
     )
 }
 
+pub fn waiting_bubble(lang: Lang, question: Option<&str>) -> String {
+    let question = question.map(str::trim).filter(|q| !q.is_empty());
+    match question {
+        Some(q) => match lang {
+            Lang::En => format!("Please decide soon: {q}"),
+            Lang::ZhHant => format!("主人請盡快決定：{q}"),
+            Lang::ZhHans => format!("主人请尽快决定：{q}"),
+        },
+        None => work_bubble(lang, "waiting", None),
+    }
+}
+
 pub fn work_bubble(lang: Lang, status: &str, detail: Option<&str>) -> String {
     let detail = detail.map(str::trim).filter(|d| !d.is_empty());
     match (lang, status) {
@@ -486,7 +498,7 @@ pub fn work_bubble(lang: Lang, status: &str, detail: Option<&str>) -> String {
             None => "Busy working…".to_owned(),
         },
         (Lang::En, "organizing") => "Tidying up the results…".to_owned(),
-        (Lang::En, "waiting") => "Waiting for your confirmation…".to_owned(),
+        (Lang::En, "waiting") => "Please decide soon — waiting for your answer!".to_owned(),
         (Lang::En, "success") => "All done! Nice work.".to_owned(),
         (Lang::En, "error") => "Something went wrong…".to_owned(),
         (Lang::ZhHant, "thinking") => "讓我想想…".to_owned(),
@@ -495,7 +507,7 @@ pub fn work_bubble(lang: Lang, status: &str, detail: Option<&str>) -> String {
             None => "努力工作中…".to_owned(),
         },
         (Lang::ZhHant, "organizing") => "整理一下成果…".to_owned(),
-        (Lang::ZhHant, "waiting") => "等主人確認一下…".to_owned(),
+        (Lang::ZhHant, "waiting") => "主人請盡快決定，人家在等你的答覆！".to_owned(),
         (Lang::ZhHant, "success") => "完成啦！主人好棒。".to_owned(),
         (Lang::ZhHant, "error") => "嗚…好像出錯了。".to_owned(),
         (Lang::ZhHans, "thinking") => "让我想想…".to_owned(),
@@ -504,7 +516,7 @@ pub fn work_bubble(lang: Lang, status: &str, detail: Option<&str>) -> String {
             None => "努力工作中…".to_owned(),
         },
         (Lang::ZhHans, "organizing") => "整理一下成果…".to_owned(),
-        (Lang::ZhHans, "waiting") => "等主人确认一下…".to_owned(),
+        (Lang::ZhHans, "waiting") => "主人请尽快决定，人家在等你的答复！".to_owned(),
         (Lang::ZhHans, "success") => "完成啦！主人好棒。".to_owned(),
         (Lang::ZhHans, "error") => "呜…好像出错了。".to_owned(),
         _ => String::new(),
@@ -755,5 +767,16 @@ mod tests {
     fn work_bubble_interpolates_detail() {
         let s = work_bubble(Lang::En, "working", Some("bash"));
         assert!(s.contains("bash"));
+    }
+
+    #[test]
+    fn waiting_bubble_includes_question_prefix() {
+        let s = waiting_bubble(Lang::ZhHant, Some("要用哪個資料夾？"));
+        assert!(s.contains("盡快決定"));
+        assert!(s.contains("要用哪個資料夾？"));
+        assert_eq!(
+            waiting_bubble(Lang::En, None),
+            work_bubble(Lang::En, "waiting", None)
+        );
     }
 }

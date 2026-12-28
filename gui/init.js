@@ -14,6 +14,8 @@ const { createMenu } = require("./lib/menu");
 
 const VERSION = "0.1.0";
 const REASONING_PREFIX_CHARS = 100;
+const TOOL_COMMAND_PREFIX_CHARS = 100;
+const QUESTION_PREFIX_CHARS = 100;
 
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
@@ -70,6 +72,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let reasoningKey = "";
     let reasoningText = "";
     let reasoningTruncated = false;
+    let commandText = "";
+    let questionText = "";
+    const toolNames = new Map();
     let lastWorkSig = "";
     let lastSidecarStatus = "";
     let sidecar = null;
@@ -428,6 +433,82 @@ module.exports = plugin.defineWindow((ctx) => {
         reasoningTruncated = false;
     }
 
+    function resetCommand() {
+        commandText = "";
+    }
+
+    function resetQuestion() {
+        questionText = "";
+    }
+
+    function truncatePrefix(text, maxChars) {
+        const clean = String(text || "").replace(/\s+/g, " ").trim();
+        if (!clean) return "";
+        const chars = Array.from(clean);
+        if (chars.length <= maxChars) return clean;
+        return chars.slice(0, maxChars - 1).join("").trimEnd() + "…";
+    }
+
+    function rememberToolName(data) {
+        const id = typeof data.id === "string" ? data.id : "";
+        const name = typeof data.name === "string" ? data.name.trim().toLowerCase() : "";
+        if (id && name) {
+            toolNames.delete(id);
+            toolNames.set(id, name);
+            if (toolNames.size > 128) {
+                const oldest = toolNames.keys().next().value;
+                if (oldest !== undefined) toolNames.delete(oldest);
+            }
+        }
+        if (name) return name;
+        return id ? toolNames.get(id) || "" : "";
+    }
+
+    function forgetToolName(data) {
+        const id = typeof data.id === "string" ? data.id : "";
+        if (id) toolNames.delete(id);
+    }
+
+    function toolCommandText(name, input) {
+        if (!input || typeof input !== "object" || Array.isArray(input)) return "";
+        const tool = String(name || "").toLowerCase();
+        const command = input.command;
+        if (typeof command === "string" && (tool === "shell" || tool === "bash" || tool === "")) {
+            return command;
+        }
+        return "";
+    }
+
+    function formQuestionText(data) {
+        const form = data && data.form && typeof data.form === "object" ? data.form : null;
+        if (!form) return "";
+        const parts = [];
+        const fields = Array.isArray(form.fields) ? form.fields : [];
+        for (const field of fields) {
+            if (!field || typeof field !== "object") continue;
+            const description = typeof field.description === "string" ? field.description.trim() : "";
+            const title = typeof field.title === "string" ? field.title.trim() : "";
+            const text = description || title;
+            if (text) parts.push(text);
+        }
+        if (parts.length > 0) return parts.join(" / ");
+        return typeof form.title === "string" ? form.title.trim() : "";
+    }
+
+    function permissionQuestionText(data) {
+        if (!data || typeof data !== "object") return "";
+        const message = typeof data.message === "string" ? data.message.trim() : "";
+        if (message) return message;
+        const action = typeof data.action === "string" ? data.action.trim() : "";
+        const resources = Array.isArray(data.resources)
+            ? data.resources
+                  .filter((value) => typeof value === "string" && value.trim() !== "")
+                  .map((value) => value.trim())
+            : [];
+        if (action && resources.length > 0) return action + ": " + resources.join(", ");
+        return action || resources.join(", ");
+    }
+
     function reasoningEventKey(data) {
         return String(data.assistantMessageID || "") + ":" + String(data.ordinal ?? 0);
     }
@@ -462,7 +543,9 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!state || !workSyncOn()) return;
         const title = activeSessionTitle || "";
         const reasoning = status === "thinking" ? reasoningPrefix() : "";
-        const sig = [status, detail || "", activeSessionId, title, state.lang || "", reasoning].join("|");
+        const command = status === "working" ? commandText : "";
+        const question = status === "waiting" ? questionText : "";
+        const sig = [status, detail || "", activeSessionId, title, state.lang || "", reasoning, command, question].join("|");
         if (!force && sig === lastWorkSig) return;
         lastWorkSig = sig;
         send({
@@ -470,6 +553,8 @@ module.exports = plugin.defineWindow((ctx) => {
             status,
             detail: detail || undefined,
             reasoning: reasoning || undefined,
+            command: command || undefined,
+            question: question || undefined,
             sessionId: activeSessionId || undefined,
             title: title || undefined,
         });
@@ -506,6 +591,9 @@ module.exports = plugin.defineWindow((ctx) => {
         activeSessionTitle = nextTitle;
         if (changedSession) {
             resetReasoning();
+            resetCommand();
+            resetQuestion();
+            toolNames.clear();
             lastWorkSig = "";
             syncWorkStatus(true);
         }
@@ -527,10 +615,14 @@ module.exports = plugin.defineWindow((ctx) => {
         switch (event.type) {
             case "session.execution.started":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
                 sendWork("thinking");
                 break;
             case "session.reasoning.started":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
                 reasoningKey = reasoningEventKey(data);
                 sendWork("thinking");
                 break;
@@ -544,28 +636,50 @@ module.exports = plugin.defineWindow((ctx) => {
                     sendWork("thinking");
                 }
                 break;
-            case "session.tool.called":
+            case "session.tool.input.started":
+                rememberToolName(data);
+                break;
+            case "session.tool.called": {
                 resetReasoning();
+                resetQuestion();
+                const name = rememberToolName(data);
+                commandText = truncatePrefix(toolCommandText(name, data.input), TOOL_COMMAND_PREFIX_CHARS);
                 sendWork("working");
                 break;
+            }
             case "session.tool.success":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
+                forgetToolName(data);
                 sendWork("organizing");
                 break;
             case "session.tool.failed":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
+                forgetToolName(data);
                 sendWork("working");
                 break;
             case "session.execution.succeeded":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
+                toolNames.clear();
                 sendWork("success");
                 break;
             case "session.execution.failed":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
+                toolNames.clear();
                 sendWork("error");
                 break;
             case "session.execution.interrupted":
                 resetReasoning();
+                resetCommand();
+                resetQuestion();
+                toolNames.clear();
                 sendWork("idle");
                 break;
             default:
@@ -580,6 +694,8 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!sid || sid !== activeSessionId) return;
         if (event.type === "permission.asked") {
             resetReasoning();
+            resetCommand();
+            questionText = truncatePrefix(permissionQuestionText(data), QUESTION_PREFIX_CHARS);
             sendWork("waiting");
         }
     }
@@ -591,6 +707,8 @@ module.exports = plugin.defineWindow((ctx) => {
         if (!sid || sid !== activeSessionId) return;
         if (event.type === "form.created") {
             resetReasoning();
+            resetCommand();
+            questionText = truncatePrefix(formQuestionText(data), QUESTION_PREFIX_CHARS);
             sendWork("waiting");
         }
     }

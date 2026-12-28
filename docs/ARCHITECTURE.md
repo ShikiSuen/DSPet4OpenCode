@@ -93,16 +93,19 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 | `session.execution.started`、`session.reasoning.started` | `thinking` |
 | `session.reasoning.delta` | `thinking` + 目前 reasoning block 前 ~100 字（`reasoning`） |
 | `session.reasoning.ended` | `thinking`（清掉 reasoning 前綴） |
-| `session.tool.called`、`session.tool.failed` | `working` |
-| `session.tool.success` | `organizing` |
-| `permission.asked`、`form.created` | `waiting` |
+| `session.tool.input.started` | 記住 tool id → 工具名（不改變狀態） |
+| `session.tool.called` | `working` + shell／bash 的 `input.command` 前 ~100 字（`command`） |
+| `session.tool.failed` | `working`（清掉命令前綴） |
+| `session.tool.success` | `organizing`（清掉命令前綴） |
+| `permission.asked`、`form.created` | `waiting` + 問題／權限內容前 ~100 字（`question`）；橙底白字 `decision` 氣泡催促決策 |
 | `session.execution.succeeded` | `success` |
 | `session.execution.failed` | `error` |
 | `session.execution.interrupted` | `idle` |
 
-- 只訂閱 `session.execution.`、`session.tool.`、`session.reasoning.`、`permission.`、`form.` 前綴，避免 `session.text.delta` 等串流高頻事件進入 JS。`session.reasoning.delta` 以 `assistantMessageID`／`ordinal` 分組、摺疊空白並只保留前 100 字（超過加 `…`），達上限後不再送更新。
-- `sendWork` 以 `status|detail|sessionID|title|lang|reasoning` 去重，狀態沒變不送命令；路由切換、reasoning block 結束或離開 thinking 時清除 reasoning 狀態。
-- Rust 的 `WorkState.reasoning` 只在 `thinking` 生效：`thinking` 的 persistent 氣泡優先顯示 reasoning 前綴，否則顯示 `work_bubble` 預設文案。同一狀態下只更新氣泡文字，不重播工作動畫。
+- 只訂閱 `session.execution.`、`session.tool.`、`session.reasoning.`、`permission.`、`form.` 前綴，避免 `session.text.delta` 等串流高頻事件進入 JS。`session.reasoning.delta` 以 `assistantMessageID`／`ordinal` 分組、摺疊空白並只保留前 100 字（超過加 `…`），達上限後不再送更新。`session.tool.called` 用 `session.tool.input.started`（或事件本身的 `name`）辨識工具；只有 `shell`／`bash` 的 `command` 字串會送出，摺疊空白並保留前 100 字（超過加 `…`）。
+- `sendWork` 以 `status|detail|sessionID|title|lang|reasoning|command|question` 去重，狀態沒變不送命令；路由切換、reasoning block 結束、工具完成或離開對應狀態時清除前綴。
+- Rust 的 `WorkState.reasoning` 只在 `thinking` 生效、`WorkState.command` 只在 `working` 生效、`WorkState.question` 只在 `waiting` 生效：persistent 氣泡優先顯示 reasoning／命令／問題前綴，否則顯示 `work_bubble` 預設文案。同一狀態下只更新氣泡文字，不重播工作動畫。
+- `waiting` 的 persistent 氣泡 kind 為 `decision`，`overlay.js` 以半透明橙色底（`#ff8c00bf`）、白字與白色圓點顯示，文案催促使用者盡快做出決定；`form.created` 取各欄位 `description`（沒有則 `title`）串接，`permission.asked` 取 `message` 或 `action`＋`resources`，皆摺疊空白並截取前 100 字。
 - 路由切換時先送 `idle`，再依新 session 的 `busy`／`status` 送 `thinking`／`waiting`；第一次 snapshot 後、或 `workSync` 由關轉開時會重新同步。
 - 設定 `workSync=false`：GUI 立即送 `idle`；Rust `apply_config` 也會把進行中的工作狀態清除並讓寵物回待機。
 
@@ -144,7 +147,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 
 - **Overlay**：`ctx.AddSlot({ at: "window.overlay" })`。回傳 `ui.box({ w: "full", h: "full" })`，子節點用 `pin: { left, top }` 絕對定位。空白的 root 沒有事件處理器，宿主會讓空白處的指標事件穿透到下面的視窗介面。
 - **`ui.frame` 的 `onDrag` quirk（contract 1.22／1.23 宿主實作）**：`ui.frame` 支援 `onContextMenu`，但其 Rust builder（`frame_inner`）漏接 `onDrag`；`ui.box` 的標準 prop pass 支援 `onDrag` 但沒有 `onContextMenu`。解法：外層 `ui.frame` 只負責 `rotate`／`scale`／`onContextMenu`，內層 `ui.box({ w:"full", h:"full" })` 負責 `onPress`／`onDrag`／`onHover`。兩者用同一個 pet rect；右鍵事件由內層冒泡到外層。
-- **氣泡**：`estimateBubble` 估計文字換行（CJK 全形逐字、拉丁以單字＋詞尾空白計寬）決定寬高。padding 分兩級：單行維持 `padX 12 / padY 8 / 藍點 leading 12 / gap 8`；`probe.lines > 1` 的真正多行氣泡改用 `padX 18 / padY 12 / 藍點 leading 16 / gap 10`，氣泡並加寬相同幅度以維持原本斷行。預設放在寵物上方，若上方空間不足（`aboveTop < safeTop`，避開頂部 chrome）就放下方，仍不足才夾在視窗內。氣泡由「旋轉 45° 的小方塊尾巴 + 圓角卡片」組成；文字寬度為 `bubbleW - padSum - 2`（`padSum = dotLead + padX + dotSpace`），避免 Rune 文字量測超出氣泡。
+- **氣泡**：`estimateBubble` 估計文字換行（CJK 全形逐字、拉丁以單字＋詞尾空白計寬）決定寬高。padding 分兩級：單行維持 `padX 12 / padY 8 / 藍點 leading 12 / gap 8`；`probe.lines > 1` 的真正多行氣泡改用 `padX 18 / padY 12 / 藍點 leading 16 / gap 10`，氣泡並加寬相同幅度以維持原本斷行。預設放在寵物上方，若上方空間不足（`aboveTop < safeTop`，避開頂部 chrome）就放下方，仍不足才夾在視窗內。氣泡由「圓角卡片本體 + `ui.canvas` 畫出的尖角尾巴」組成：尾巴依氣泡與 pet 在容器內的相對位置決定朝上／下／左／右，錨點跟著 pet 中心（避開圓角並在氣泡被邊界夾住時仍指向 pet），描邊與本體相連且填色跟隨氣泡 kind；文字寬度為 `bubbleW - padSum - 2`（`padSum = dotLead + padX + dotSpace`），避免 Rune 文字量測超出氣泡。
 - **懸停名牌**：`hoverChanged` signal 更新 Memo version；名牌顯示名字 + 狀態（working／thinking／waiting／sleeping／dragging）。
 - **避免抖動**：overlay Memo key 只用 `state.rev`、視窗尺寸、hover 版本、drag 版本、影片／圖片狀態；拉動時 `state.rev` 每個物理 snapshot 增加，宿主重建樹但 macOS 的 `ui.video` handle 與非 macOS 的 `ui.image` 都不含位置（只有 `animToken` 變更才換 handle／重播），所以動畫不會重新開始。
 - **動畫子選單**：`menu.js` 直接讀 `gui/data/catalog.json`，分成 Basics／Movement／Whispers／Work status／Balance／Sleep／Special 與五個隨機分類；標題依 `I18n.Locale().id` 選中文原名或英文 `labelEn`。

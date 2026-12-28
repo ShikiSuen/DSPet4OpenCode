@@ -66,6 +66,10 @@ pub enum Command {
         #[serde(default)]
         reasoning: Option<String>,
         #[serde(default)]
+        command: Option<String>,
+        #[serde(default)]
+        question: Option<String>,
+        #[serde(default)]
         session_id: Option<String>,
         #[serde(default)]
         title: Option<String>,
@@ -344,6 +348,38 @@ mod tests {
                 assert_eq!(pet_id.as_deref(), Some("main"));
                 assert_eq!(dx, 12.5);
                 assert_eq!(dy, -3.0);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let cmd: Command = serde_json::from_value(serde_json::json!({
+            "type":"work","status":"working","command":"cargo test --workspace"
+        }))
+        .unwrap();
+        match cmd {
+            Command::Work {
+                status,
+                command,
+                reasoning,
+                question,
+                ..
+            } => {
+                assert_eq!(status, "working");
+                assert_eq!(command.as_deref(), Some("cargo test --workspace"));
+                assert!(reasoning.is_none());
+                assert!(question.is_none());
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+        let cmd: Command = serde_json::from_value(serde_json::json!({
+            "type":"work","status":"waiting","question":"Which directory should I use?"
+        }))
+        .unwrap();
+        match cmd {
+            Command::Work {
+                status, question, ..
+            } => {
+                assert_eq!(status, "waiting");
+                assert_eq!(question.as_deref(), Some("Which directory should I use?"));
             }
             other => panic!("unexpected {other:?}"),
         }
