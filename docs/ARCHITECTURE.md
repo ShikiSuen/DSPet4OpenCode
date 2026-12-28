@@ -37,7 +37,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 1. `scripts/install.sh` 建置 `target/release/dspet-core`。
 2. 複製 `gui/` → `<data>/plugins/dspet/`；複製引擎 → `<data>/plugin-data/dspet/bin/dspet-core`（Windows `.exe`）。
 3. OpenCode Desktop 啟動時掃描 `<data>/plugins`（安裝層級），首次執行跳出信任確認，列出 `process` 與 `server-write` 能力。
-4. `init.js` 的 `plugin.defineWindow` 執行時建立 GUI 貢獻（overlay slot、右鍵選單用的 Menu 服務、設定頁、三個對話框、9 個命令、標題列按鈕、事件監聽）。
+4. `init.js` 的 `plugin.defineWindow` 執行時建立 GUI 貢獻（overlay slot、可選 `desktop-pet` aux window、右鍵選單用的 Menu 服務、設定頁、三個對話框、9 個命令、標題列按鈕、事件監聽）。
 5. 引擎路徑候選順序：`ctx.options.binary` → `<App.PluginDataDir()>/bin/dspet-core` → `PATH` 上的 `dspet-core`。如果某個候選行程在送出 `ready` 前就結束，`lib/sidecar.js` 會自動嘗試下一個；全部失敗時狀態變成 `missing`／`offline`，設定頁顯示安裝說明與「重試引擎」按鈕，並彈出一次 Toast。
 6. 意外結束且原本已就緒的引擎最多自動重啟 3 次（間隔遞增）；`ctx.Disposing` 時送出 `shutdown` 並 `Kill()`。
 
@@ -86,28 +86,28 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 
 ### 工作狀態同步（GUI 端）
 
-`init.js` 只追蹤**目前路由中的工作階段**（`Sessions.Routed()`），忽略背景 session、子代理與寵物自己的暫存聊天 session：
+`init.js` 追蹤**所有 session**（不限目前路由中的 session），排除子代理（有 `parentId`）與 DSPet 自己的隱藏聊天 session；以 `serverId:sessionId` 作為引擎的 `sessionId` 複合鍵：
 
 | 伺服器事件 | 送給引擎的狀態 |
 | --- | --- |
 | `session.execution.started`、`session.reasoning.started` | `thinking` |
-| `session.reasoning.delta` | `thinking` + 目前 reasoning block 前 ~100 字（`reasoning`） |
-| `session.reasoning.ended` | `thinking`（清掉 reasoning 前綴） |
-| `session.tool.input.started` | 記住 tool id → 工具名（不改變狀態） |
+| `session.reasoning.delta` | `thinking` + 該 session reasoning block 前 ~100 字（`reasoning`） |
+| `session.reasoning.ended` | `thinking`（清掉該 session reasoning 前綴） |
+| `session.tool.input.started` | 記住該 session 的 tool id → 工具名（不改變狀態） |
 | `session.tool.called` | `working` + shell／bash 的 `input.command` 前 ~100 字（`command`） |
 | `session.tool.failed` | `working`（清掉命令前綴） |
 | `session.tool.success` | `organizing`（清掉命令前綴） |
-| `permission.asked`、`form.created` | `waiting` + 問題／權限內容前 ~100 字（`question`）；橙底白字 `decision` 氣泡催促決策 |
+| `permission.asked`、`form.created` | `waiting` + 問題／權限內容前 ~100 字（`question`）；橙底白字 `decision` row 催促決策 |
 | `session.execution.succeeded` | `success` |
 | `session.execution.failed` | `error` |
-| `session.execution.interrupted` | `idle` |
+| `session.execution.interrupted` | `idle`（移除該 session row） |
 
 - 只訂閱 `session.execution.`、`session.tool.`、`session.reasoning.`、`permission.`、`form.` 前綴，避免 `session.text.delta` 等串流高頻事件進入 JS。`session.reasoning.delta` 以 `assistantMessageID`／`ordinal` 分組、摺疊空白並只保留前 100 字（超過加 `…`），達上限後不再送更新。`session.tool.called` 用 `session.tool.input.started`（或事件本身的 `name`）辨識工具；只有 `shell`／`bash` 的 `command` 字串會送出，摺疊空白並保留前 100 字（超過加 `…`）。
-- `sendWork` 以 `status|detail|sessionID|title|lang|reasoning|command|question` 去重，狀態沒變不送命令；路由切換、reasoning block 結束、工具完成或離開對應狀態時清除前綴。
-- Rust 的 `WorkState.reasoning` 只在 `thinking` 生效、`WorkState.command` 只在 `working` 生效、`WorkState.question` 只在 `waiting` 生效：persistent 氣泡優先顯示 reasoning／命令／問題前綴，否則顯示 `work_bubble` 預設文案。同一狀態下只更新氣泡文字，不重播工作動畫。
-- `waiting` 的 persistent 氣泡 kind 為 `decision`，`overlay.js` 以半透明橙色底（`#ff8c00bf`）、白字與白色圓點顯示，文案催促使用者盡快做出決定；`form.created` 取各欄位 `description`（沒有則 `title`）串接，`permission.asked` 取 `message` 或 `action`＋`resources`，皆摺疊空白並截取前 100 字。
-- 路由切換時先送 `idle`，再依新 session 的 `busy`／`status` 送 `thinking`／`waiting`；第一次 snapshot 後、或 `workSync` 由關轉開時會重新同步。
-- 設定 `workSync=false`：GUI 立即送 `idle`；Rust `apply_config` 也會把進行中的工作狀態清除並讓寵物回待機。
+- 每個 session 各自保存 `sig` 去重；`Sessions.Changed` 更新標題／狀態，第一次 snapshot 或 `workSync` 由關轉開時以 `Sessions.List({server:"*"})` 同步所有忙碌 session。
+- Rust 的 `WorkState` 以 `HashMap<sessionId, SessionWork>` 維護各 session 狀態：`reasoning` 只在 `thinking`、`command` 只在 `working`、`question` 只在 `waiting` 生效。`sync_work_from_sessions()` 依優先序（waiting > working > organizing > thinking；沒有進行中時取最新終止 row）決定整體動畫狀態與 `work.status`；`work_rows()` 取最新 4 個 session 作為 `work.rows`，`busyCount` 為進行中 session 總數；`success`／`error` row 10 秒後自動清除。
+- `waiting` row 的 kind 為 `decision`，`overlay.js` 以半透明橙底（`#ff8c00bf`）、白字顯示；`form.created` 取各欄位 `description`（沒有則 `title`）串接，`permission.asked` 取 `message` 或 `action`＋`resources`，皆摺疊空白並截取前 100 字。
+- 同一整體狀態下只更新氣泡文字，不重播工作動畫；氣泡內容由 `work.rows` 畫成單一 VStack（粗體 session title、小字級 reason／command／question 正文、最多 4 row、`busyCount > 4` 時加 footer），外框與尖角尾巴只有一組。
+- 設定 `workSync=false`：GUI 清掉各 session 狀態；Rust `apply_config` 也會把進行中的工作狀態清除並讓寵物回待機。
 
 ## 4. 聊天與 AI
 
@@ -146,6 +146,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 ## 7. GUI 渲染細節與宿主 quirk
 
 - **Overlay**：`ctx.AddSlot({ at: "window.overlay" })`。回傳 `ui.box({ w: "full", h: "full" })`，子節點用 `pin: { left, top }` 絕對定位。空白的 root 沒有事件處理器，宿主會讓空白處的指標事件穿透到下面的視窗介面。
+- **獨立桌面寵物窗**：設定 `desktopPet=true` 時，`init.js` 以 `capabilities=["…","windows"]` 的 `ctx.AddWindow("desktop-pet", { transparent, frameless, alwaysOnTop, resizable:false, clickThrough:false })` 建立 460×620 的 aux window，並用 `Windows.Open` 放到主螢幕工作區右上角；啟用期間 `window.overlay` slot 回傳 null，避免出現兩隻。OpenCode 同程序內以 `Store.Memory("desktopLeader")` 心跳（3.5 秒 stale）選出 leader，只有 leader 開窗；`ctx.Disposing`、非 leader、關閉桌面模式時關閉。aux window 是父視窗附屬視窗（父視窗隱藏／關閉／插件停用時跟著消失），仍受 `windows` capability 與宿主 aux window 生命週期限制；目前沒有動態逐區 click-through，透明窗矩形會攔截桌面點擊。
 - **`ui.frame` 的 `onDrag` quirk（contract 1.22／1.23 宿主實作）**：`ui.frame` 支援 `onContextMenu`，但其 Rust builder（`frame_inner`）漏接 `onDrag`；`ui.box` 的標準 prop pass 支援 `onDrag` 但沒有 `onContextMenu`。解法：外層 `ui.frame` 只負責 `rotate`／`scale`／`onContextMenu`，內層 `ui.box({ w:"full", h:"full" })` 負責 `onPress`／`onDrag`／`onHover`。兩者用同一個 pet rect；右鍵事件由內層冒泡到外層。
 - **氣泡**：`estimateBubble` 估計文字換行（CJK 全形逐字、拉丁以單字＋詞尾空白計寬）決定寬高。padding 分兩級：單行維持 `padX 12 / padY 8 / 藍點 leading 12 / gap 8`；`probe.lines > 1` 的真正多行氣泡改用 `padX 18 / padY 12 / 藍點 leading 16 / gap 10`，氣泡並加寬相同幅度以維持原本斷行。預設放在寵物上方，若上方空間不足（`aboveTop < safeTop`，避開頂部 chrome）就放下方，仍不足才夾在視窗內。氣泡由「圓角卡片本體 + `ui.canvas` 畫出的尖角尾巴」組成：尾巴依氣泡與 pet 在容器內的相對位置決定朝上／下／左／右，錨點跟著 pet 中心（避開圓角並在氣泡被邊界夾住時仍指向 pet），描邊與本體相連且填色跟隨氣泡 kind；文字寬度為 `bubbleW - padSum - 2`（`padSum = dotLead + padX + dotSpace`），避免 Rune 文字量測超出氣泡。
 - **懸停名牌**：`hoverChanged` signal 更新 Memo version；名牌顯示名字 + 狀態（working／thinking／waiting／sleeping／dragging）。
@@ -155,13 +156,13 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 ## 8. 持久化與併發
 
 - 所有寫入都是原子性的：寫入 `.name.tmp` 後 `rename` 覆蓋。`config.json` 同時保存 `config` 與主寵上次拖放位置 `position`；`reset_position` 清除 `position`。
-- 每個 OpenCode 視窗各有一個引擎行程；多視窗時 JSON 檔案沒有跨行程鎖，最後寫入者勝。對單一視窗（一般使用情境）沒有影響。
+- 每個 OpenCode 視窗各有一個引擎行程；多視窗時 JSON 檔案沒有跨行程鎖，最後寫入者勝。桌面寵物窗的 singleton leader 只在同一個 OpenCode 程序內以 `Store.Memory` 選舉；多個 OpenCode 程序仍各自可能開一個桌面窗。
 - 首次 `Hello` 的 `options` 與 `config.json` 合併，之後設定頁改動以 `patch_config` 即時送到引擎；`config.sanitize()` 會把數值夾回合法範圍、過濾控制字元、限制人設長度 2000 字元。
 - `store.rs` 對損壞 JSON 容錯：記錄警告並以空資料啟動，不會讓引擎崩潰。
 
 ## 9. 安全性
 
-- 插件只宣告 `process`（啟動引擎）與 `server-write`（AI 暫存 session 的建立／prompt／刪除）。沒有 `network`、`workspace-write`、`terminal`、`secrets`、`clipboard-read`。
+- 插件宣告 `process`（啟動引擎）、`server-write`（AI 暫存 session 的建立／prompt／刪除）與 `windows`（`desktopPet` 的可選透明置頂桌面視窗）。沒有 `network`、`workspace-write`、`terminal`、`secrets`、`clipboard-read`。
 - 引擎只讀寫 `--data-dir` 下的 JSON 檔，不存取工作區或其他路徑。
 - 所有使用者文字（聊天、待辦、筆記、人設、名字）在進入氣泡前會去除控制字元並截斷（氣泡 240 字元）；AI prompt 中的人設上限 2000 字元；筆記 Markdown 連結只放行 `http(s)`。
 - AI 暫存 session 標題固定為 `DSPet chat`，不帶任何憑證；模型呼叫本身沿用 OpenCode 伺服器現有的 provider 認證。

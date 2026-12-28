@@ -65,7 +65,7 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 {"type":"work","status":"waiting","question":"Which directory should the tests live in?…","sessionId":"ses_...","title":"Fix login"}
 ```
 
-`status`：`idle`、`thinking`、`working`、`organizing`、`waiting`、`success`、`error`（也接受 `result`、`tool`、`approval`、`done`、`failed` 等別名）。`detail` 目前 GUI 未提供工具名，可省略。`reasoning` 僅在 `thinking` 時使用：GUI 會把目前 reasoning block 的前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在 thinking 的 persistent 氣泡直接顯示它；沒有 `reasoning` 時退回預設思考文案，離開 `thinking` 或 `idle` 即清除。`command` 僅在 `working` 時使用：GUI 會把目前執行的 shell／bash 命令字串前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在 working 的 persistent 氣泡直接顯示它；沒有 `command` 時退回 `work_bubble` 預設文案，離開 `working` 即清除。`question` 僅在 `waiting` 時使用：GUI 會把 `form.created` 的問題內容或 `permission.asked` 的提示前 100 字（連續空白摺疊、截斷加 `…`）送來，引擎在等待決策的 persistent 氣泡中附在催促文案之後。`waiting` 的 persistent 氣泡 kind 為 `decision`，由 GUI 以半透明橙色底、白字顯示並催促使用者盡快決策。更新 `detail`／`reasoning`／`command`／`question` 只換氣泡文字，不重播工作動畫。進行中狀態循環播放並顯示 persistent 氣泡；`success`／`error` 是一次性動畫 + 10 秒氣泡。睡眠中忽略。
+`status`：`idle`、`thinking`、`working`、`organizing`、`waiting`、`success`、`error`（也接受 `result`、`tool`、`approval`、`done`、`failed` 等別名）。GUI 現在以 `sessionId` 傳複合鍵（例如 `local:ses_...`）區分各 session；沒有 `sessionId` 時沿用 `__default__` 單一槽（相容舊資料）。同一 session 的更新取代舊 row；`idle` 移除該 session。`detail` 可省略。`reasoning` 僅在 `thinking` 時使用：GUI 會把目前 reasoning block 的前 100 字（連續空白摺疊、截斷加 `…`）送來；`command` 僅在 `working` 時使用：GUI 會把目前執行的 shell／bash 命令字串前 100 字送來；`question` 僅在 `waiting` 時使用：GUI 會把 `form.created` 的問題內容或 `permission.asked` 的提示前 100 字送來。引擎以最新 seq 排序，Snapshot 的 `work.rows` 最多輸出最近 4 個 session（title／status／text／kind），`work.busyCount` 為非終止狀態（thinking／working／organizing／waiting）的 session 總數；整體 `work.status` 取進行中 session 中優先序最高者（waiting > working > organizing > thinking），沒有進行中時取最新終止 row（`success`／`error` 留存 10 秒）。`waiting` row 的 kind 為 `decision`，由 GUI 以半透明橙底、白字顯示。更新同一整體狀態的內容只換氣泡文字，不重播工作動畫；`success`／`error` 是一次性動畫 + 10 秒氣泡。睡眠中忽略。
 
 ### 動作
 
@@ -165,7 +165,7 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
       }
     ],
-    "config": { "visible": true, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": true, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "sound": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "persona": "" },
+    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": true, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "sound": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "persona": "" },
     "todos": [
       { "id": "t-...", "text": "買牛奶", "done": false, "createdAt": 1798398000000, "dueAt": 1798400000000, "completedAt": null, "lastRemindedAt": null }
     ],
@@ -174,7 +174,14 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
     ],
     "chat": { "messages": [ { "id": "m-...", "role": "user", "text": "hi", "at": 1798398000000, "source": null } ], "pending": false, "error": null },
     "stats": { "clicks": 3, "animationsPlayed": 24, "todosDone": 1, "notesCount": 1, "awakeSince": 1798397800000, "backendPid": 12345 },
-    "work": { "status": "working", "detail": null, "sessionTitle": "Fix login" },
+    "work": {
+      "status": "waiting", "detail": null, "sessionTitle": "Fix login",
+      "busyCount": 5,
+      "rows": [
+        { "id": "local:ses_...", "title": "Fix login", "status": "waiting", "kind": "decision",
+          "text": "Please decide soon: Which directory should the tests live in?" }
+      ]
+    },
     "catalog": { "version": 1, "count": 115, "width": 640, "height": 360, "preset": "whale-maid", "presetLabel": "鯨魚娘 / Whale Maid" }
   }
 }
@@ -182,9 +189,9 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
 
 - `pets` 依 `z` 排序；`config.visible=false` 或視窗不可見時為空陣列。
 - `behavior`：`idle`、`acting`、`moving`、`dragging`、`thrown`、`sleeping`、`working`。
-- `bubble.kind`：`speech`、`chat`、`thought`、`status`、`reminder`、`sleep`、`refuse`、`todo`。
+- `bubble.kind`：`speech`、`chat`、`thought`、`status`、`decision`、`reminder`、`sleep`、`refuse`、`todo`。
 - `chat.messages` 送出最近 120 則（由舊到新）；完整 400 則保存在 `memory.json`。
-- `work.sessionTitle` 只用於 AI prompt 的背景，不直接顯示。
+- `work.sessionTitle` 只用於 AI prompt 的背景；畫面由 `work.rows` 的 VStack 呈現（最多 4 row；`busyCount > 4` 時 GUI 顯示 footer）。
 
 ### `pong`／`error`
 
