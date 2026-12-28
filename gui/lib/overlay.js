@@ -231,25 +231,41 @@ function createOverlay(env) {
         const phase = ev.phase;
         const dx = typeof ev.dx === "number" ? ev.dx : 0;
         const dy = typeof ev.dy === "number" ? ev.dy : 0;
+        const desktop = typeof env.desktopWindowMode === "function" && env.desktopWindowMode();
         if (phase === "down") {
             env.drag = { petId, moved: false };
-            env.send({ type: "pointer", petId, event: { phase: "drag_down", dx, dy } });
+            env.send({ type: "pointer", petId, event: { phase: "drag_down", dx: desktop ? 0 : dx, dy: desktop ? 0 : dy } });
             return;
         }
         if (!env.drag || env.drag.petId !== petId) return;
         if (phase === "move") {
             if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
-            env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
+            if (desktop) {
+                // Rune reports dx/dy in window-local points relative to the press. As the
+                // aux window moves with the pointer, each event's dx/dy is the remaining
+                // travel beyond the window's current position, so add it directly.
+                if (typeof env.moveDesktopWindow === "function") env.moveDesktopWindow(dx, dy);
+                env.send({ type: "pointer", petId, event: { phase: "drag_move", dx: 0, dy: 0 } });
+            } else {
+                env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
+            }
             return;
         }
         if (phase === "up") {
             const moved = env.drag.moved;
+            let releaseDx = dx;
+            let releaseDy = dy;
+            if (desktop) {
+                if (typeof env.moveDesktopWindow === "function") env.moveDesktopWindow(dx, dy);
+                releaseDx = 0;
+                releaseDy = 0;
+            }
             env.drag = null;
             if (moved) env.suppressClickUntil = Date.now() + 320;
             env.send({
                 type: "pointer",
                 petId,
-                event: { phase: "drag_up", dx, dy, cancelled: ev.cancelled === true },
+                event: { phase: "drag_up", dx: releaseDx, dy: releaseDy, cancelled: ev.cancelled === true },
             });
         }
     }
@@ -474,7 +490,6 @@ function createOverlay(env) {
                 border,
                 borderWidth: 1,
                 radius: 12,
-                shadow: "floating",
                 px: padX,
                 py: padY,
             },
@@ -544,7 +559,6 @@ function createOverlay(env) {
                 border: bubbleBorder(bubble.kind),
                 borderWidth: 1,
                 radius: 12,
-                shadow: "floating",
                 pl: dotLead,
                 pr: padX,
                 py: padY,
@@ -615,7 +629,6 @@ function createOverlay(env) {
                 fill: "surface-2",
                 border: "border-base",
                 borderWidth: 1,
-                shadow: "raised",
                 align: "center",
                 justify: "center",
             },

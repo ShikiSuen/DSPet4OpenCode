@@ -85,6 +85,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const thisWindowId = safeCall(() => System.RandomId(), "") || String(Date.now()) + ":" + Math.random();
     let desktopWindowRegistered = false;
     let desktopWindowOpen = false;
+    let desktopPos = null;
     let desktopLeader = false;
     let desktopLeaderTimer = null;
     let leaderStore = null;
@@ -149,7 +150,13 @@ module.exports = plugin.defineWindow((ctx) => {
         openChat: () => openChat(),
         openTodos: () => openTodos(),
         openNotes: (noteId) => openNotes(noteId),
-        openContextMenu: (petId, x, y) => menu && menu.open(petId, x, y),
+        openContextMenu: (petId, x, y) => {
+            if (!menu) return;
+            const point = desktopMenuPoint(x, y);
+            menu.open(petId, point.x, point.y);
+        },
+        desktopWindowMode: () => desktopWindowActive(),
+        moveDesktopWindow: (dx, dy) => moveDesktopWindow(dx, dy),
         runMenuAction: (petId, id) => handleMenuAction(petId, id),
         sidecarStatus: () => (sidecar ? sidecar.status() : "starting"),
         sidecarDetail: () => (sidecar ? sidecar.detail() : ""),
@@ -211,6 +218,74 @@ module.exports = plugin.defineWindow((ctx) => {
         return desktopRequested();
     }
 
+    function logicalWorkRect(display) {
+        const scale = display && typeof display.scale === "number" && display.scale > 0 ? display.scale : 1;
+        return {
+            x: display.workX / scale,
+            y: display.workY / scale,
+            w: display.workWidth / scale,
+            h: display.workHeight / scale,
+        };
+    }
+
+    function desktopMenuPoint(localX, localY) {
+        if (!desktopWindowActive() || !desktopWindowOpen || !desktopPos || !Windows) {
+            return { x: localX, y: localY };
+        }
+        let parent = null;
+        try {
+            parent = Windows.ParentBounds();
+        } catch {}
+        if (!parent) return { x: localX, y: localY };
+        const scale = typeof parent.scale === "number" && parent.scale > 0 ? parent.scale : 1;
+        return {
+            x: desktopPos.x + localX - parent.x / scale,
+            y: desktopPos.y + localY - parent.y / scale,
+        };
+    }
+
+    function moveDesktopWindow(dx, dy) {
+        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+        if (dx === 0 && dy === 0) return true;
+        let nextX = desktopPos.x + dx;
+        let nextY = desktopPos.y + dy;
+        const display = primaryDisplay();
+        if (display) {
+            const work = logicalWorkRect(display);
+            const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+            if (pet) {
+                const minX = work.x - pet.x;
+                const maxX = work.x + work.w - pet.x - pet.w;
+                const minY = work.y - pet.y;
+                const maxY = work.y + work.h - pet.y - pet.h;
+                nextX = clampNumber(nextX, minX, Math.max(minX, maxX));
+                nextY = clampNumber(nextY, minY, Math.max(minY, maxY));
+            } else {
+                const minX = work.x;
+                const maxX = work.x + work.w - desktopWindowSize.width;
+                const minY = work.y;
+                const maxY = work.y + work.h - desktopWindowSize.height;
+                nextX = clampNumber(nextX, minX, Math.max(minX, maxX));
+                nextY = clampNumber(nextY, minY, Math.max(minY, maxY));
+            }
+        }
+        const roundedX = Math.round(nextX);
+        const roundedY = Math.round(nextY);
+        if (roundedX === desktopPos.x && roundedY === desktopPos.y) return true;
+        desktopPos = { x: roundedX, y: roundedY };
+        try {
+            Windows.Open(DESKTOP_WINDOW_ID, { x: roundedX, y: roundedY });
+        } catch (err) {
+            Console.Warn("DSPet desktop window move failed:", String(err));
+        }
+        return true;
+    }
+
+    function clampNumber(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+    }
+
     function primaryDisplay() {
         if (!Windows || typeof Windows.Displays !== "function") return null;
         try {
@@ -229,18 +304,22 @@ module.exports = plugin.defineWindow((ctx) => {
             const width = desktopWindowSize.width;
             const height = desktopWindowSize.height;
             const opts = { width, height, alwaysOnTop: true, clickThrough: false };
-            if (display) {
+            if (!desktopPos && display) {
                 // Rune reports display geometry in physical pixels while WindowOpenOptions
                 // expects logical desktop points; convert with the display scale.
-                const scale = typeof display.scale === "number" && display.scale > 0 ? display.scale : 1;
-                const workX = display.workX / scale;
-                const workY = display.workY / scale;
-                const workWidth = display.workWidth / scale;
-                opts.x = Math.round(workX + workWidth - width - 24);
-                opts.y = Math.round(workY + 24);
+                const work = logicalWorkRect(display);
+                opts.x = Math.round(work.x + work.w - width - 24);
+                opts.y = Math.round(work.y + 24);
+                desktopPos = { x: opts.x, y: opts.y };
+            } else if (desktopPos) {
+                opts.x = desktopPos.x;
+                opts.y = desktopPos.y;
             }
             try {
                 Windows.Open(DESKTOP_WINDOW_ID, opts);
+                if (typeof opts.x === "number" && typeof opts.y === "number") {
+                    desktopPos = { x: opts.x, y: opts.y };
+                }
                 desktopWindowOpen = true;
             } catch (err) {
                 Console.Warn("DSPet desktop window open failed:", String(err));
