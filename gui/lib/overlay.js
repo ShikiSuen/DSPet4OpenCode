@@ -369,7 +369,7 @@ function createOverlay(env) {
         const desktop = desktopMode();
         if (phase === "down") {
             env.drag = { petId, moved: false, travel: 0 };
-            if (desktop && typeof env.beginDesktopDrag === "function") env.beginDesktopDrag();
+            if (desktop && typeof env.beginDesktopDrag === "function") env.beginDesktopDrag(ev.x, ev.y);
             env.send({ type: "pointer", petId, event: { phase: "drag_down", dx: desktop ? 0 : dx, dy: desktop ? 0 : dy } });
             return;
         }

@@ -99,6 +99,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopLocal = null;
     let desktopDragPressPos = null;
     let desktopDragOrigin = null;
+    let desktopDragGrab = null;
     let desktopDragPointerDelta = { x: 0, y: 0 };
     let desktopDragging = false;
     let desktopLeader = false;
@@ -313,14 +314,21 @@ module.exports = plugin.defineWindow((ctx) => {
         desktopDragging = false;
         desktopDragPressPos = null;
         desktopDragOrigin = null;
+        desktopDragGrab = null;
         desktopDragPointerDelta = { x: 0, y: 0 };
     }
 
-    function beginDesktopDrag() {
+    function beginDesktopDrag(pointerX, pointerY) {
         desktopDragging = true;
         desktopDragPressPos = desktopPos ? { x: desktopPos.x, y: desktopPos.y } : null;
         const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
         desktopDragOrigin = pet ? { x: pet.x, y: pet.y } : null;
+        const petW = pet ? pet.w : 0;
+        const petH = pet ? pet.h : 0;
+        desktopDragGrab = {
+            x: Number.isFinite(pointerX) ? clampNumber(pointerX, 0, petW) : petW / 2,
+            y: Number.isFinite(pointerY) ? clampNumber(pointerY, 0, petH) : petH / 2,
+        };
         desktopDragPointerDelta = { x: 0, y: 0 };
     }
 
@@ -360,17 +368,31 @@ module.exports = plugin.defineWindow((ctx) => {
         let visualY = pet.y;
         if (desktopDragging && desktopDragOrigin) {
             // Keep the pointer inside the 460x620 aux window while the engine spring lags behind
-            // it; otherwise Rune cancels the held drag halfway. The visual lag is capped so the
-            // grab point plus lag still fits inside the window margins; the engine catches up
-            // and snaps to the pointer target on release.
+            // it; otherwise Rune cancels the held drag halfway. Bound the visual lag from the
+            // real grab offset and current local pet rect so the pointer stays at least 8 px
+            // inside the aux window in every direction; the engine catches up and snaps to the
+            // pointer target on release.
             const targetX = desktopDragOrigin.x + desktopDragPointerDelta.x;
             const targetY = desktopDragOrigin.y + desktopDragPointerDelta.y;
-            const marginX = Math.max(0, (desktopWindowSize.width - pet.w) / 2 - 12);
-            const marginY = Math.max(0, (desktopWindowSize.height - pet.h) / 2 - 12);
-            const maxLagX = Math.min(DESKTOP_DRAG_LAG_X, marginX);
-            const maxLagY = Math.min(DESKTOP_DRAG_LAG_Y, marginY);
-            visualX = pet.x + clampNumber(targetX - pet.x, -maxLagX, maxLagX);
-            visualY = pet.y + clampNumber(targetY - pet.y, -maxLagY, maxLagY);
+            const local = desktopLocal || desktopAnchorLocal(pet);
+            const grab = desktopDragGrab || { x: pet.w / 2, y: pet.h / 2 };
+            const safe = 8;
+            const minLagX = Math.max(-DESKTOP_DRAG_LAG_X, -local.x - grab.x + safe);
+            const maxLagX = Math.min(
+                DESKTOP_DRAG_LAG_X,
+                desktopWindowSize.width - local.x - grab.x - safe
+            );
+            const minLagY = Math.max(-DESKTOP_DRAG_LAG_Y, -local.y - grab.y + safe);
+            const maxLagY = Math.min(
+                DESKTOP_DRAG_LAG_Y,
+                desktopWindowSize.height - local.y - grab.y - safe
+            );
+            visualX =
+                pet.x +
+                clampNumber(targetX - pet.x, Math.min(minLagX, maxLagX), Math.max(minLagX, maxLagX));
+            visualY =
+                pet.y +
+                clampNumber(targetY - pet.y, Math.min(minLagY, maxLagY), Math.max(minLagY, maxLagY));
         }
         const layout = desktopLayoutForPetScreen(work.x + visualX, work.y + visualY);
         if (!desktopLocal) desktopLocal = layout.local;
