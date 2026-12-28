@@ -65,7 +65,7 @@ const HIT_ROWS = 12;
 const hitGridCache = new Map();
 
 function parseHitRows(rows) {
-    if (typeof rows !== "string" || rows.length !== HIT_COLS * 4 * HIT_ROWS) return null;
+    if (typeof rows !== "string" || rows.length !== (HIT_COLS / 4) * HIT_ROWS) return null;
     const rects = [];
     for (let y = 0; y < HIT_ROWS; y++) {
         const bits = parseInt(rows.slice(y * 4, y * 4 + 4), 16);
