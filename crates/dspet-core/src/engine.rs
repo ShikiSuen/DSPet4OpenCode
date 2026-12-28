@@ -18,7 +18,7 @@ use crate::protocol::{
 use crate::rng::Rng;
 use crate::store::{ChatMessage, Note, Persisted, Role, SavedPosition, Store, Todo};
 
-const FRAME_MS: u64 = 33;
+const FRAME_MS: u64 = 16;
 const DEFAULT_WIDTH: f64 = 1600.0;
 const DEFAULT_HEIGHT: f64 = 1000.0;
 const GRAVITY: f64 = 1600.0;

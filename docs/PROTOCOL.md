@@ -4,7 +4,7 @@
 
 - **命令**的欄位使用 camelCase（`petId`、`dueAt`、`sessionId`、`durationMs`、`tzOffsetMin`、`reducedMotion`、`clearDue`、`todoId`、`clearTodo`）。
 - **事件**以 `type` 區分：`ready`、`snapshot`、`ai_request`、`effect`、`pong`、`error`。
-- 每個命令處理完、以及每次計時器醒來後，只要狀態有變化（dirty），引擎會送出一份完整 `snapshot`，`rev` 遞增 1。物理模擬中（拖曳／飛行／移動）每 33 ms 一份。
+- 每個命令處理完、以及每次計時器醒來後，只要狀態有變化（dirty），引擎會送出一份完整 `snapshot`，`rev` 遞增 1。物理模擬中（拖曳／飛行／移動）每 16 ms（約 60 Hz）一份。
 
 ## 啟動序列
 

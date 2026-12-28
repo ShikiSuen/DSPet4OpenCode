@@ -56,8 +56,8 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - 一個獨立的 stdin reader thread 逐行讀取並送到 `mpsc` channel（EOF 送 `None`）。
 - 主迴圈用 `recv_timeout(min(next_deadline - now, 1s))` 等待命令或下一個到期時間。
 - 收到命令 → `handle_command(cmd, now)` → `tick(now)` → `take_outgoing()` → 寫出 JSON 行。
-- 沒有命令時，在 `next_deadline()` 指定的時間醒來 `tick(now)`。截止時間由以下最小值決定：進行中動畫結束、物理模擬中（拖曳／飛行／移動）的下一帧（33 ms）、待機決策時間、氣泡到期、碎碎念時間、夢話時間、工作狀態 stale（180 秒）、待辦下一個提醒里程碑。閒置時最低喚醒頻率 1 Hz。
-- `tick` 的 `dt` 上限 64 ms（主迴圈通常每 33 ms 一次；測試可一次跳時間，計時器仍會到期，物理不會爆炸）。
+- 沒有命令時，在 `next_deadline()` 指定的時間醒來 `tick(now)`。截止時間由以下最小值決定：進行中動畫結束、物理模擬中（拖曳／飛行／移動）的下一帧（16 ms，約 60 Hz）、待機決策時間、氣泡到期、碎碎念時間、夢話時間、工作狀態 stale（180 秒）、待辦下一個提醒里程碑。閒置時最低喚醒頻率 1 Hz。
+- `tick` 的 `dt` 上限 64 ms（主迴圈通常每 16 ms 一次；測試可一次跳時間，計時器仍會到期，物理不會爆炸）。
 - `take_outgoing` 先送出佇列中的 `ai_request`／`effect`／`error`，再一次送出 dirty snapshot（`rev + 1`）。
 
 ### 寵物狀態機
