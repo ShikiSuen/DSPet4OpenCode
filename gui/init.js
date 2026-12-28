@@ -87,12 +87,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopWindowRegistered = false;
     let desktopWindowOpen = false;
     let desktopPos = null;
-    let desktopDragSlackX = 0;
-    let desktopDragSlackY = 0;
     let desktopMovePending = null;
     let desktopMoveTimer = null;
     let desktopLeader = false;
-    let desktopLeaderTimer = null;
     let leaderStore = null;
 
     const env = {
@@ -281,25 +278,19 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resetDesktopDrag() {
         cancelDesktopMoveTimer();
-        desktopDragSlackX = 0;
-        desktopDragSlackY = 0;
     }
 
     function applyDesktopDragMove(dx, dy) {
         if (!desktopWindowOpen || !Windows || !desktopPos) return false;
         if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
-        const desiredX = desktopPos.x + (dx - desktopDragSlackX);
-        const desiredY = desktopPos.y + (dy - desktopDragSlackY);
-        const clamped = clampDesktopWindowPosition(desiredX, desiredY);
+        // Rune reports drag dx/dy in window points relative to the current auxiliary-window
+        // origin. When rounding skips a move, dx/dy keeps accumulating instead of resetting;
+        // adding it to the current window position tracks the pointer without freezing slow
+        // drags or dropping sub-point travel.
+        const clamped = clampDesktopWindowPosition(desktopPos.x + dx, desktopPos.y + dy);
         const roundedX = Math.round(clamped.x);
         const roundedY = Math.round(clamped.y);
-        const movedX = roundedX - desktopPos.x;
-        const movedY = roundedY - desktopPos.y;
-        // Rune reports drag dx/dy relative to the window as it was when the gesture began.
-        // Any travel lost to screen-edge clamping must not accumulate into later movement.
-        desktopDragSlackX = dx - movedX;
-        desktopDragSlackY = dy - movedY;
-        if (movedX === 0 && movedY === 0) return true;
+        if (roundedX === desktopPos.x && roundedY === desktopPos.y) return true;
         desktopPos = { x: roundedX, y: roundedY };
         try {
             Windows.Open(DESKTOP_WINDOW_ID, { x: roundedX, y: roundedY });
@@ -329,15 +320,8 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function finishDesktopDrag(dx, dy) {
         cancelDesktopMoveTimer();
-        if (!desktopWindowOpen || !Windows || !desktopPos) {
-            desktopDragSlackX = 0;
-            desktopDragSlackY = 0;
-            return false;
-        }
-        const ok = applyDesktopDragMove(dx, dy);
-        desktopDragSlackX = 0;
-        desktopDragSlackY = 0;
-        return ok;
+        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
+        return applyDesktopDragMove(dx, dy);
     }
 
     function clampNumber(value, min, max) {
@@ -401,55 +385,50 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
-    function updateDesktopLeader() {
-        if (!leaderStore) {
-            desktopLeader = true;
-            syncDesktopWindow();
-            return;
-        }
-        const now = Date.now();
-        const current = readDesktopLeader();
-        const stale = !current || !current.id || now - Number(current.ts || 0) > 3500;
-        if (current && current.id === thisWindowId) {
-            try {
-                leaderStore.Set({ id: thisWindowId, ts: now });
-            } catch {}
-            desktopLeader = true;
-        } else if (stale) {
-            try {
-                leaderStore.Set({ id: thisWindowId, ts: now });
-            } catch {}
-            desktopLeader = true;
-        } else {
-            desktopLeader = false;
-        }
-        syncDesktopWindow();
+    function claimDesktopLeader() {
+        if (!leaderStore) return;
+        try {
+            leaderStore.Set({ id: thisWindowId, ts: Date.now() });
+        } catch {}
     }
 
-    function scheduleDesktopLeaderHeartbeat() {
+    function applyDesktopLeader(id) {
+        const next = id === thisWindowId;
+        if (next !== desktopLeader) {
+            desktopLeader = next;
+            syncDesktopWindow();
+        }
+    }
+
+    function initDesktopLeader() {
         if (!desktopSupported()) return;
         try {
             leaderStore = Store.Memory("desktopLeader", { id: "", ts: 0 });
             leaderStore.Changed.Connect((value) => {
-                const next = !!(value && value.id === thisWindowId);
-                if (next !== desktopLeader) {
-                    desktopLeader = next;
-                    syncDesktopWindow();
+                const id = value && typeof value.id === "string" ? value.id : "";
+                if (id) {
+                    applyDesktopLeader(id);
+                    return;
                 }
+                // The previous leader disposed. Claim the freed slot so the desktop pet moves
+                // to an open window without waiting for a timed poll.
+                desktopLeader = true;
+                claimDesktopLeader();
+                syncDesktopWindow();
             });
+            const current = readDesktopLeader();
+            const id = current && typeof current.id === "string" ? current.id : "";
+            if (!id || id === thisWindowId) {
+                desktopLeader = true;
+                claimDesktopLeader();
+            } else {
+                desktopLeader = false;
+            }
         } catch (err) {
             leaderStore = null;
             desktopLeader = true;
         }
-        updateDesktopLeader();
-        const loop = () => {
-            updateDesktopLeader();
-            desktopLeaderTimer = task.delay(1.0, () => {
-                if (!desktopLeaderTimer) return;
-                loop();
-            });
-        };
-        desktopLeaderTimer = task.delay(1.0, loop);
+        syncDesktopWindow();
     }
 
     function useMovVideo() {
@@ -547,21 +526,15 @@ module.exports = plugin.defineWindow((ctx) => {
         return "opencode";
     }
 
-    function showOpenCodeWindow() {
-        if (platformId === "web") return;
-        const url = openCodeUrlScheme() + "://console/authorized?window=dspet-bring-front";
-        let program = "";
-        let args = [];
-        if (platformId === "macos") {
-            program = "/usr/bin/open";
-            args = [url];
-        } else if (platformId === "windows") {
-            program = "cmd.exe";
-            args = ["/C", "start", "", url];
-        } else {
-            program = "xdg-open";
-            args = [url];
-        }
+    function openCodeBundleId() {
+        const channel = safeCall(() => App.Channel, "prod");
+        if (channel === "beta") return "anomaly.opencode-rune.beta";
+        if (channel === "dev") return "ai.opencode.desktop.dev";
+        if (channel === "local") return "ai.opencode.desktop.local";
+        return "ai.opencode.desktop";
+    }
+
+    function spawnDetached(program, args) {
         try {
             const handle = Process.Spawn({ program, args, detached: true });
             if (handle && handle.Exited && typeof handle.Exited.Connect === "function") {
@@ -573,6 +546,24 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         } catch (err) {
             Console.Warn("DSPet show OpenCode failed", String(err));
+        }
+    }
+
+    function showOpenCodeWindow() {
+        if (platformId === "web") return;
+        const url = openCodeUrlScheme() + "://console/authorized?window=dspet-bring-front";
+        if (platformId === "macos") {
+            // `open -b <bundle>` drives AppKit's reopen path, which restores a minimized or
+            // hidden main window. Also send the deep link so custom builds with another bundle
+            // id still bring the window forward.
+            spawnDetached("/usr/bin/open", ["-b", openCodeBundleId()]);
+            task.delay(0.15, () => spawnDetached("/usr/bin/open", [url]));
+            return;
+        }
+        if (platformId === "windows") {
+            spawnDetached("cmd.exe", ["/C", "start", "", url]);
+        } else {
+            spawnDetached("xdg-open", [url]);
         }
     }
 
@@ -1446,12 +1437,6 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     ctx.Disposing.Connect(() => {
-        if (desktopLeaderTimer) {
-            try {
-                task.cancel(desktopLeaderTimer);
-            } catch {}
-            desktopLeaderTimer = null;
-        }
         if (leaderStore) {
             try {
                 const current = leaderStore.Get();
@@ -1470,6 +1455,6 @@ module.exports = plugin.defineWindow((ctx) => {
     });
 
     // Go.
-    scheduleDesktopLeaderHeartbeat();
+    initDesktopLeader();
     sidecar.start();
 });
