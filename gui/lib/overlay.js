@@ -820,20 +820,26 @@ function createOverlay(env) {
         // version so loading/failure fallbacks can redraw.
         const useVideo = videoMode();
         if (!useVideo) releaseVideoClips();
-        const pets = state.pets.map((pet) => {
+        const desktopLocal =
+            desktopMode() && typeof env.desktopPetLocal === "function" ? env.desktopPetLocal() : null;
+        const pets = state.pets.map((pet, index) => {
+            const positioned =
+                desktopLocal && index === 0
+                    ? Object.assign({}, pet, { x: desktopLocal.x, y: desktopLocal.y })
+                    : pet;
             if (useVideo) {
-                const clip = ensureClip(pet);
+                const clip = ensureClip(positioned);
                 const fallback = env.image(previewFile());
-                return Object.assign({}, pet, {
+                return Object.assign({}, positioned, {
                     videoId: clip ? clip.handle : null,
                     videoStatus: clip ? clip.status || env.videoStatus(clip.handle) : "missing",
-                    renderedToken: clip ? clip.token : pet.animToken,
+                    renderedToken: clip ? clip.token : positioned.animToken,
                     mediaPending: clip && clip.pendingKey ? clip.pendingKey : "",
                     imageId: fallback.id,
                     imageStatus: fallback.status,
                 });
             }
-            return imagePet(pet);
+            return imagePet(positioned);
         });
         const mediaKey = pets
             .map((p) =>
@@ -843,9 +849,11 @@ function createOverlay(env) {
             )
             .join(",");
         const menuVersion = env.menuChanged && typeof env.menuChanged.Version === "function" ? env.menuChanged.Version() : 0;
+        const uiVersion = env.uiChanged && typeof env.uiChanged.Version === "function" ? env.uiChanged.Version() : 0;
+        const desktopLocalKey = desktopLocal ? desktopLocal.x + "," + desktopLocal.y : "";
         return view.Memo(
             "dspet-overlay",
-            state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey + ":m" + menuVersion,
+            state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey + ":m" + menuVersion + ":u" + uiVersion + ":d" + desktopLocalKey,
             () => {
                 const layers = [];
                 const desktop = desktopMode();

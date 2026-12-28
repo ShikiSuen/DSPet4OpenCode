@@ -87,6 +87,8 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopWindowRegistered = false;
     let desktopWindowOpen = false;
     let desktopPos = null;
+    let desktopLocal = null;
+    let desktopDragLocal0 = null;
     let desktopMovePending = null;
     let desktopMoveTimer = null;
     let desktopLeader = false;
@@ -163,7 +165,8 @@ module.exports = plugin.defineWindow((ctx) => {
             menu.open(petId, x, y);
         },
         desktopWindowMode: () => desktopWindowActive(),
-        beginDesktopDrag: () => resetDesktopDrag(),
+        desktopPetLocal: () => (desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null),
+        beginDesktopDrag: () => beginDesktopDrag(),
         queueDesktopWindowMove: (dx, dy) => queueDesktopWindowMove(dx, dy),
         finishDesktopDrag: (dx, dy) => finishDesktopDrag(dx, dy),
         renderDesktopMenu: (view, width, height) => (menu ? menu.renderDesktop(view, width, height) : null),
@@ -238,33 +241,48 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function clampDesktopWindowPosition(nextX, nextY) {
-        const display = primaryDisplay();
-        if (!display) return { x: nextX, y: nextY };
-        const work = logicalWorkRect(display);
-        // Overlay clamps the pet inside the aux window; use the same rendered position so
-        // the pet can reach every work-area edge while the transparent window may extend
-        // past the screen.
+    function desktopHomeLocal(pet) {
+        const w = pet ? pet.w : 0;
+        const h = pet ? pet.h : 0;
+        const homeX = pet ? clampNumber(pet.x, 0, Math.max(0, desktopWindowSize.width - w)) : 0;
+        const homeY = pet ? clampNumber(pet.y, 0, Math.max(0, desktopWindowSize.height - h)) : 0;
+        return { x: homeX, y: homeY };
+    }
+
+    // Keep the aux window itself inside the work area (macOS clamps windows at the screen
+    // top/left), and let the pet slide inside the window near edges so it can still reach
+    // every point of the work area.
+    function desktopLayoutForPetScreen(screenX, screenY) {
         const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
-        const clamped = { x: nextX, y: nextY };
-        if (pet) {
-            const petX = clampNumber(pet.x, 0, Math.max(0, desktopWindowSize.width - pet.w));
-            const petY = clampNumber(pet.y, 0, Math.max(0, desktopWindowSize.height - pet.h));
-            const minX = work.x - petX;
-            const maxX = work.x + work.w - petX - pet.w;
-            const minY = work.y - petY;
-            const maxY = work.y + work.h - petY - pet.h;
-            clamped.x = clampNumber(nextX, minX, Math.max(minX, maxX));
-            clamped.y = clampNumber(nextY, minY, Math.max(minY, maxY));
-        } else {
-            const minX = work.x;
-            const maxX = work.x + work.w - desktopWindowSize.width;
-            const minY = work.y;
-            const maxY = work.y + work.h - desktopWindowSize.height;
-            clamped.x = clampNumber(nextX, minX, Math.max(minX, maxX));
-            clamped.y = clampNumber(nextY, minY, Math.max(minY, maxY));
-        }
-        return clamped;
+        const W = desktopWindowSize.width;
+        const H = desktopWindowSize.height;
+        const petW = pet ? pet.w : 0;
+        const petH = pet ? pet.h : 0;
+        const maxLocalX = Math.max(0, W - petW);
+        const maxLocalY = Math.max(0, H - petH);
+        const home = desktopHomeLocal(pet);
+        const display = primaryDisplay();
+        const work = display ? logicalWorkRect(display) : { x: 0, y: 0, w: 0, h: 0 };
+        const minScreenX = work.x;
+        const maxScreenX = work.x + Math.max(0, work.w - petW);
+        const minScreenY = work.y;
+        const maxScreenY = work.y + Math.max(0, work.h - petH);
+        const sx = clampNumber(screenX, minScreenX, Math.max(minScreenX, maxScreenX));
+        const sy = clampNumber(screenY, minScreenY, Math.max(minScreenY, maxScreenY));
+        const minWinX = work.x;
+        const maxWinX = work.x + Math.max(0, work.w - W);
+        const minWinY = work.y;
+        const maxWinY = work.y + Math.max(0, work.h - H);
+        const rawWinX = clampNumber(sx - home.x, minWinX, Math.max(minWinX, maxWinX));
+        const rawWinY = clampNumber(sy - home.y, minWinY, Math.max(minWinY, maxWinY));
+        const winX = Math.round(rawWinX);
+        const winY = Math.round(rawWinY);
+        const localX = clampNumber(sx - winX, 0, maxLocalX);
+        const localY = clampNumber(sy - winY, 0, maxLocalY);
+        return {
+            pos: { x: winX, y: winY },
+            local: { x: localX, y: localY },
+        };
     }
 
     function cancelDesktopMoveTimer() {
@@ -279,24 +297,40 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function resetDesktopDrag() {
         cancelDesktopMoveTimer();
+        desktopDragLocal0 = null;
+    }
+
+    function beginDesktopDrag() {
+        cancelDesktopMoveTimer();
+        desktopDragLocal0 = desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null;
     }
 
     function applyDesktopDragMove(dx, dy) {
-        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
+        if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal) return false;
         if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
         // Rune reports drag dx/dy in window points relative to the current auxiliary-window
-        // origin. When rounding skips a move, dx/dy keeps accumulating instead of resetting;
-        // adding it to the current window position tracks the pointer without freezing slow
-        // drags or dropping sub-point travel.
-        const clamped = clampDesktopWindowPosition(desktopPos.x + dx, desktopPos.y + dy);
-        const roundedX = Math.round(clamped.x);
-        const roundedY = Math.round(clamped.y);
-        if (roundedX === desktopPos.x && roundedY === desktopPos.y) return true;
-        desktopPos = { x: roundedX, y: roundedY };
-        try {
-            Windows.Open(DESKTOP_WINDOW_ID, { x: roundedX, y: roundedY });
-        } catch (err) {
-            Console.Warn("DSPet desktop window move failed:", String(err));
+        // origin. The pet's screen target is the current window origin plus the pet's local
+        // position at drag start plus that residual; this stays exact even when the window
+        // hits a screen edge and the pet has to slide inside the window instead.
+        const anchor = desktopDragLocal0 || desktopLocal;
+        const targetScreenX = desktopPos.x + anchor.x + dx;
+        const targetScreenY = desktopPos.y + anchor.y + dy;
+        const layout = desktopLayoutForPetScreen(targetScreenX, targetScreenY);
+        const movedWindow = layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y;
+        const movedLocal = layout.local.x !== desktopLocal.x || layout.local.y !== desktopLocal.y;
+        if (movedWindow) {
+            desktopPos = layout.pos;
+            try {
+                Windows.Open(DESKTOP_WINDOW_ID, { x: desktopPos.x, y: desktopPos.y });
+            } catch (err) {
+                Console.Warn("DSPet desktop window move failed:", String(err));
+            }
+        }
+        if (movedLocal) {
+            desktopLocal = layout.local;
+            try {
+                uiChanged.Fire();
+            } catch {}
         }
         return true;
     }
@@ -325,9 +359,13 @@ module.exports = plugin.defineWindow((ctx) => {
         // this residual again would overshoot. Flush only the latest Move residual, if any.
         const pending = desktopMovePending;
         cancelDesktopMoveTimer();
-        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
-        if (!pending) return true;
-        return applyDesktopDragMove(pending.dx, pending.dy);
+        if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal) {
+            desktopDragLocal0 = null;
+            return false;
+        }
+        const ok = pending ? applyDesktopDragMove(pending.dx, pending.dy) : true;
+        desktopDragLocal0 = null;
+        return ok;
     }
 
     function clampNumber(value, min, max) {
@@ -702,6 +740,22 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         }
         syncDesktopWindow();
+        if (desktopWindowOpen && !desktopLocal) {
+            const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+            if (
+                pet &&
+                pet.w <= desktopWindowSize.width &&
+                pet.h <= desktopWindowSize.height &&
+                pet.x >= 0 &&
+                pet.y >= 0 &&
+                pet.x <= desktopWindowSize.width - pet.w + 0.01 &&
+                pet.y <= desktopWindowSize.height - pet.h + 0.01
+            ) {
+                // The first snapshot can predate the desktop viewport update; wait for a
+                // local position that fits the aux window before anchoring the pet inside it.
+                desktopLocal = desktopHomeLocal(pet);
+            }
+        }
         changed.Fire();
     }
 
