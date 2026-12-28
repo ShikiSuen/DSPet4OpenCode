@@ -607,11 +607,21 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
+    function desktopWindowFocused() {
+        if (!Windows || typeof Windows.List !== "function") return false;
+        try {
+            const info = (Windows.List() || []).find((w) => w && w.id === DESKTOP_WINDOW_ID);
+            return !!(info && info.open && info.focused);
+        } catch {
+            return false;
+        }
+    }
+
     function syncDesktopPet(pet) {
-        if (!desktopWindowOpen || !Windows || !desktopPos || !pet || desktopDragging) return;
+        if (!desktopWindowOpen || !Windows || !desktopPos || !pet || desktopDragging) return false;
         const work = desktopWorkRect();
         const layout = desktopGeometryForPet(pet, work.x + pet.x, work.y + pet.y);
-        if (!layout) return;
+        if (!layout) return false;
         const sizeChanged =
             layout.size.width !== desktopSize.width || layout.size.height !== desktopSize.height;
         const posChanged = layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y;
@@ -619,6 +629,12 @@ module.exports = plugin.defineWindow((ctx) => {
             !desktopLocal ||
             layout.local.x !== desktopLocal.x ||
             layout.local.y !== desktopLocal.y;
+        // On current official hosts every Windows.Open update (even a pure position/size
+        // update) is documented to focus the auxiliary window. While the pet window is not
+        // focused (user typing in the composer or another app), defer geometry-changing
+        // updates so idle bubbles cannot steal focus; Windows.Changed re-applies the layout
+        // once the window regains focus.
+        if ((sizeChanged || posChanged) && !desktopWindowFocused()) return false;
         if (sizeChanged) desktopSize = layout.size;
         if (localChanged) desktopLocal = layout.local;
         if (posChanged) desktopPos = layout.pos;
@@ -634,6 +650,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 Console.Warn("DSPet desktop window move failed:", String(err));
             }
         }
+        return sizeChanged || posChanged || localChanged;
     }
 
     function clampNumber(value, min, max) {
@@ -1773,13 +1790,17 @@ module.exports = plugin.defineWindow((ctx) => {
 
     if (Windows && Windows.Changed && typeof Windows.Changed.Connect === "function") {
         Windows.Changed.Connect((id) => {
-            if (id !== DESKTOP_WINDOW_ID || !desktopWindowOpen || !menu) return;
-            if (!menu.isDesktopOpen || !menu.isDesktopOpen()) return;
-            let focused = false;
-            try {
-                const info = (Windows.List() || []).find((w) => w && w.id === DESKTOP_WINDOW_ID);
-                focused = !!(info && info.open && info.focused);
-            } catch {}
+            if (id !== DESKTOP_WINDOW_ID || !desktopWindowOpen) return;
+            const focused = desktopWindowFocused();
+            if (focused) {
+                const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+                if (pet && syncDesktopPet(pet)) {
+                    try {
+                        changed.Fire();
+                    } catch {}
+                }
+            }
+            if (!menu || !menu.isDesktopOpen || !menu.isDesktopOpen()) return;
             if (!focused) menu.closeDesktop();
         });
     }
