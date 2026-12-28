@@ -84,7 +84,8 @@ pub struct Config {
     /// Show the pet's name when hovering.
     pub show_name_on_hover: bool,
     /// On macOS, use the animated WebP fallback instead of HEVC MOV video.
-    /// Defaults to true on Intel Macs and false on Apple silicon.
+    /// Defaults to true on every Mac because current OpenCode Desktop video
+    /// output drops the HEVC alpha plane; users on a fixed host can opt out.
     pub macos_webp: bool,
     /// Scale applied to throw velocity (0.4..=2.0).
     pub throw_power: f64,
@@ -94,14 +95,19 @@ pub struct Config {
     pub flight_tilt: bool,
 }
 
-/// Intel Macs default to WebP to reduce video-decoder load; Apple silicon
-/// defaults to the full-quality HEVC-alpha MOV path.
-pub fn default_macos_webp_for(os: &str, arch: &str) -> bool {
-    os == "macos" && arch == "x86_64"
+/// Every macOS build defaults to WebP.
+///
+/// OpenCode Desktop's live macOS player requests NV12 pixel buffers from
+/// `AVPlayerItemVideoOutput`, which has no alpha plane; HEVC-with-Alpha MOV
+/// therefore renders a black rectangle behind the pet in real windows.
+/// Users on a host whose player preserves alpha can opt into MOV with
+/// `macosWebp: false`.
+pub fn default_macos_webp_for(os: &str) -> bool {
+    os == "macos"
 }
 
 fn default_macos_webp() -> bool {
-    default_macos_webp_for(std::env::consts::OS, std::env::consts::ARCH)
+    default_macos_webp_for(std::env::consts::OS)
 }
 
 impl Default for Config {
@@ -249,13 +255,13 @@ mod tests {
 
     #[test]
     fn macos_webp_defaults_by_architecture() {
-        assert!(default_macos_webp_for("macos", "x86_64"));
-        assert!(!default_macos_webp_for("macos", "aarch64"));
-        assert!(!default_macos_webp_for("linux", "x86_64"));
+        assert!(default_macos_webp_for("macos"));
+        assert!(!default_macos_webp_for("linux"));
+        assert!(!default_macos_webp_for("windows"));
         let default = Config::default();
         assert_eq!(
             default.macos_webp,
-            default_macos_webp_for(std::env::consts::OS, std::env::consts::ARCH)
+            default_macos_webp_for(std::env::consts::OS)
         );
         // Existing config.json files without the new field pick the same
         // architecture-dependent default.

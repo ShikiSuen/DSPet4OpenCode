@@ -181,7 +181,7 @@
   "settings.reducedMotion.title": "减少动态效果",
   "settings.reducedMotion.description": "拖拽立即跟手，不自主漫游、飞行时不倾斜。",
   "settings.macosWebp.title": "macOS 使用 WebP 动画",
-  "settings.macosWebp.description": "改用负载较低的 WebP 备用动画，取代 HEVC 视频。Intel Mac 默认开启，Apple silicon 默认关闭。",
+  "settings.macosWebp.description": "改用负载较低的 WebP 备用动画，取代 HEVC 视频。目前 OpenCode 的 HEVC 视频会把透明背景画成黑色，建议所有 Mac 保持开启。",
   "settings.showName.title": "悬停显示名字",
   "settings.showName.description": "鼠标停在宠物上时显示小名牌。",
   "settings.sound.title": "点击音效",
