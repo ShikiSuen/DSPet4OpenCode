@@ -198,6 +198,10 @@ pub enum PointerCommand {
         cancelled: Option<bool>,
         #[serde(default)]
         snap: Option<bool>,
+        #[serde(default)]
+        vx: Option<f64>,
+        #[serde(default)]
+        vy: Option<f64>,
     },
     Hover {
         entered: bool,

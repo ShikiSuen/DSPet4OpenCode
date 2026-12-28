@@ -1289,12 +1289,16 @@ impl Engine {
                 dy,
                 cancelled,
                 snap,
+                vx,
+                vy,
             } => self.on_drag_up(
                 idx,
                 dx,
                 dy,
                 cancelled.unwrap_or(false),
                 snap.unwrap_or(false),
+                vx,
+                vy,
                 now,
             ),
             PointerCommand::Hover { entered: _ } => {}
@@ -1415,7 +1419,18 @@ impl Engine {
         self.dirty = true;
     }
 
-    fn on_drag_up(&mut self, idx: usize, dx: f64, dy: f64, cancelled: bool, snap: bool, now: u64) {
+    #[allow(clippy::too_many_arguments)]
+    fn on_drag_up(
+        &mut self,
+        idx: usize,
+        dx: f64,
+        dy: f64,
+        cancelled: bool,
+        snap: bool,
+        explicit_vx: Option<f64>,
+        explicit_vy: Option<f64>,
+        now: u64,
+    ) {
         // Apply the final pointer position before computing the release velocity.
         self.on_drag_move(idx, dx, dy, now);
         let Mode::Dragging {
@@ -1430,16 +1445,26 @@ impl Engine {
         }
         let mut vx = 0.0;
         let mut vy = 0.0;
-        if !cancelled && samples.len() >= 2 {
-            let cutoff = now.saturating_sub(160);
-            let recent: Vec<&(u64, f64, f64)> = samples.iter().filter(|s| s.0 >= cutoff).collect();
-            if recent.len() >= 2 {
-                let first = recent[0];
-                let last = recent[recent.len() - 1];
-                let dt = last.0.saturating_sub(first.0) as f64 / 1000.0;
-                if dt >= 0.012 {
-                    vx = (last.1 - first.1) / dt;
-                    vy = (last.2 - first.2) / dt;
+        let explicit_velocity = match (explicit_vx, explicit_vy) {
+            (Some(x), Some(y)) if x.is_finite() && y.is_finite() => Some((x, y)),
+            _ => None,
+        };
+        if !cancelled {
+            if let Some((x, y)) = explicit_velocity {
+                vx = x;
+                vy = y;
+            } else if samples.len() >= 2 {
+                let cutoff = now.saturating_sub(160);
+                let recent: Vec<&(u64, f64, f64)> =
+                    samples.iter().filter(|s| s.0 >= cutoff).collect();
+                if recent.len() >= 2 {
+                    let first = recent[0];
+                    let last = recent[recent.len() - 1];
+                    let dt = last.0.saturating_sub(first.0) as f64 / 1000.0;
+                    if dt >= 0.012 {
+                        vx = (last.1 - first.1) / dt;
+                        vy = (last.2 - first.2) / dt;
+                    }
                 }
             }
         }
@@ -3525,6 +3550,8 @@ mod tests {
                     dy: 20.0,
                     cancelled: None,
                     snap: None,
+                    vx: None,
+                    vy: None,
                 },
             },
             t_up,
@@ -3576,6 +3603,8 @@ mod tests {
                     dy: 0.0,
                     cancelled: Some(false),
                     snap: None,
+                    vx: None,
+                    vy: None,
                 },
             },
             t + 80,
@@ -3618,6 +3647,8 @@ mod tests {
                     dy: 10.0,
                     cancelled: Some(true),
                     snap: Some(true),
+                    vx: None,
+                    vy: None,
                 },
             },
             t + 60,
@@ -3626,6 +3657,42 @@ mod tests {
         let snap = engine.snapshot();
         assert_eq!(snap.pets[0].x, 1092.0);
         assert_eq!(snap.pets[0].y, 190.0);
+    }
+
+    #[test]
+    fn drag_up_explicit_velocity_throws() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragDown { dx: 0.0, dy: 0.0 },
+            },
+            t,
+        );
+        engine.tick(t);
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragUp {
+                    dx: 0.0,
+                    dy: 0.0,
+                    cancelled: Some(false),
+                    snap: Some(true),
+                    vx: Some(-700.0),
+                    vy: Some(0.0),
+                },
+            },
+            t + 20,
+        );
+        engine.tick(t + 20);
+        let snap = engine.snapshot();
+        assert_eq!(snap.pets[0].behavior, "thrown");
+        assert!(snap.pets[0].rotate < 0.0, "flight tilt follows explicit vx");
     }
 
     #[test]
@@ -4589,6 +4656,8 @@ mod tests {
                         dy: 0.0,
                         cancelled: None,
                         snap: None,
+                        vx: None,
+                        vy: None,
                     },
                 },
                 up,

@@ -376,17 +376,13 @@ function createOverlay(env) {
         if (!env.drag || env.drag.petId !== petId) return;
         if (phase === "move") {
             if (desktop) {
-                // Rune's dx/dy is relative to the moving aux-window origin; convert it to the
-                // cumulative pointer delta the engine expects. The engine spring/throw physics
-                // moves the pet, and init.js follows each snapshot with the OS window. Snapshots
-                // during the drag skip changed.Fire so the aux tree is not rebuilt mid-gesture.
+                // Drive the aux window and spring in JS; do not send drag_move to the engine.
+                // Any sidecar response runs script code and legacy-redraws the aux window on top
+                // of this gesture callback, rebuilding its tree mid-drag and cancelling Rune's
+                // held drag.
                 env.drag.travel = (env.drag.travel || 0) + Math.abs(dx) + Math.abs(dy);
                 if (env.drag.travel > 4) env.drag.moved = true;
-                const delta =
-                    typeof env.desktopDragDelta === "function"
-                        ? env.desktopDragDelta(dx, dy)
-                        : { dx, dy };
-                env.send({ type: "pointer", petId, event: { phase: "drag_move", dx: delta.dx, dy: delta.dy } });
+                if (typeof env.desktopDragMove === "function") env.desktopDragMove(dx, dy);
             } else {
                 if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
                 env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
@@ -398,13 +394,20 @@ function createOverlay(env) {
             const moved = env.drag.moved;
             let releaseDx = dx;
             let releaseDy = dy;
+            let releaseVx;
+            let releaseVy;
             if (desktop) {
-                if (typeof env.desktopDragDelta === "function") {
-                    const delta = env.desktopDragDelta(dx, dy);
-                    releaseDx = delta.dx;
-                    releaseDy = delta.dy;
+                const release =
+                    typeof env.desktopDragRelease === "function" ? env.desktopDragRelease(dx, dy) : null;
+                if (release) {
+                    releaseDx = release.dx;
+                    releaseDy = release.dy;
+                    releaseVx = release.vx;
+                    releaseVy = release.vy;
+                } else {
+                    releaseDx = 0;
+                    releaseDy = 0;
                 }
-                if (typeof env.finishDesktopDrag === "function") env.finishDesktopDrag();
             }
             env.drag = null;
             if (moved) env.suppressClickUntil = Date.now() + 320;
@@ -417,6 +420,8 @@ function createOverlay(env) {
                     dy: releaseDy,
                     cancelled: ev.cancelled === true,
                     snap: desktop ? true : undefined,
+                    vx: desktop ? releaseVx : undefined,
+                    vy: desktop ? releaseVy : undefined,
                 },
             });
         }

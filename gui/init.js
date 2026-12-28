@@ -100,7 +100,8 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopDragPressPos = null;
     let desktopDragOrigin = null;
     let desktopDragGrab = null;
-    let desktopDragPointerDelta = { x: 0, y: 0 };
+    let desktopDragSim = null;
+    let desktopDragVisual = null;
     let desktopDragging = false;
     let desktopLeader = false;
     let leaderStore = null;
@@ -179,9 +180,9 @@ module.exports = plugin.defineWindow((ctx) => {
         desktopWindowMode: () => desktopWindowActive(),
         desktopPetLocal: () => (desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null),
         desktopEngineViewport: () => desktopEngineViewport(),
-        beginDesktopDrag: () => beginDesktopDrag(),
-        desktopDragDelta: (dx, dy) => desktopDragDelta(dx, dy),
-        finishDesktopDrag: () => finishDesktopDrag(),
+        beginDesktopDrag: (x, y) => beginDesktopDrag(x, y),
+        desktopDragMove: (dx, dy) => desktopDragMove(dx, dy),
+        desktopDragRelease: (dx, dy) => desktopDragRelease(dx, dy),
         renderDesktopMenu: (view, width, height) => (menu ? menu.renderDesktop(view, width, height) : null),
         runMenuAction: (petId, id) => handleMenuAction(petId, id),
         sidecarStatus: () => (sidecar ? sidecar.status() : "starting"),
@@ -315,7 +316,8 @@ module.exports = plugin.defineWindow((ctx) => {
         desktopDragPressPos = null;
         desktopDragOrigin = null;
         desktopDragGrab = null;
-        desktopDragPointerDelta = { x: 0, y: 0 };
+        desktopDragSim = null;
+        desktopDragVisual = null;
     }
 
     function beginDesktopDrag(pointerX, pointerY) {
@@ -329,26 +331,162 @@ module.exports = plugin.defineWindow((ctx) => {
             x: Number.isFinite(pointerX) ? clampNumber(pointerX, 0, petW) : petW / 2,
             y: Number.isFinite(pointerY) ? clampNumber(pointerY, 0, petH) : petH / 2,
         };
-        desktopDragPointerDelta = { x: 0, y: 0 };
+        const now = Date.now();
+        const origin = desktopDragOrigin || { x: 0, y: 0 };
+        desktopDragSim = {
+            x: origin.x,
+            y: origin.y,
+            vx: 0,
+            vy: 0,
+            targetX: origin.x,
+            targetY: origin.y,
+            lastAt: now,
+            samples: [{ t: now, x: origin.x, y: origin.y }],
+        };
+        desktopDragVisual = { x: origin.x, y: origin.y };
     }
 
     // Rune reports pointer travel in current aux-window coordinates. Add the window displacement
-    // since the press to recover the cumulative pointer delta in work-area/screen coordinates
-    // that the engine expects for drag_move/drag_up velocity sampling.
-    function desktopDragDelta(dx, dy) {
+    // since the press to recover the cumulative pointer delta in work-area/screen coordinates.
+    function desktopDragCumulative(dx, dy) {
         const shiftX = desktopDragPressPos && desktopPos ? desktopPos.x - desktopDragPressPos.x : 0;
         const shiftY = desktopDragPressPos && desktopPos ? desktopPos.y - desktopDragPressPos.y : 0;
-        const delta = {
+        return {
             dx: (Number.isFinite(dx) ? dx : 0) + shiftX,
             dy: (Number.isFinite(dy) ? dy : 0) + shiftY,
         };
-        desktopDragPointerDelta = { x: delta.dx, y: delta.dy };
-        return delta;
     }
 
-    function finishDesktopDrag() {
-        resetDesktopDrag();
+    function desktopDragAdvance(delta) {
+        const origin = desktopDragOrigin;
+        const sim = desktopDragSim;
+        if (!origin || !sim) return null;
+        const targetX = origin.x + delta.dx;
+        const targetY = origin.y + delta.dy;
+        const now = Date.now();
+        let dt = (now - sim.lastAt) / 1000;
+        sim.lastAt = now;
+        if (!Number.isFinite(dt) || dt < 0) dt = 0;
+        if (dt > 0.05) dt = 0.05;
+        const cfg = state && state.config ? state.config : null;
+        const rigid = !!(cfg && (cfg.rigidDrag || cfg.reducedMotion));
+        if (rigid) {
+            sim.x = targetX;
+            sim.y = targetY;
+            sim.vx = 0;
+            sim.vy = 0;
+        } else if (dt > 0) {
+            const steps = Math.max(1, Math.min(4, Math.ceil(dt / 0.02)));
+            const sub = dt / steps;
+            for (let i = 0; i < steps; i++) {
+                const ax = 300 * (targetX - sim.x) - 28 * sim.vx;
+                const ay = 300 * (targetY - sim.y) - 28 * sim.vy;
+                sim.vx += ax * sub;
+                sim.vy += ay * sub;
+                sim.x += sim.vx * sub;
+                sim.y += sim.vy * sub;
+            }
+        }
+        sim.targetX = targetX;
+        sim.targetY = targetY;
+        sim.samples.push({ t: now, x: targetX, y: targetY });
+        const cutoff = now - 240;
+        while (sim.samples.length > 2 && sim.samples[0].t < cutoff) sim.samples.shift();
+
+        const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+        const local = desktopLocal || desktopAnchorLocal(pet);
+        const grab = desktopDragGrab || { x: pet ? pet.w / 2 : 0, y: pet ? pet.h / 2 : 0 };
+        const safe = 8;
+        const minLagX = Math.max(-DESKTOP_DRAG_LAG_X, -local.x - grab.x + safe);
+        const maxLagX = Math.min(
+            DESKTOP_DRAG_LAG_X,
+            desktopWindowSize.width - local.x - grab.x - safe
+        );
+        const minLagY = Math.max(-DESKTOP_DRAG_LAG_Y, -local.y - grab.y + safe);
+        const maxLagY = Math.min(
+            DESKTOP_DRAG_LAG_Y,
+            desktopWindowSize.height - local.y - grab.y - safe
+        );
+        const lagX = clampNumber(targetX - sim.x, Math.min(minLagX, maxLagX), Math.max(minLagX, maxLagX));
+        const lagY = clampNumber(targetY - sim.y, Math.min(minLagY, maxLagY), Math.max(minLagY, maxLagY));
+        return { x: targetX - lagX, y: targetY - lagY };
+    }
+
+    function applyDesktopDragVisual(visual) {
+        if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal || !visual) return;
+        const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+        const petW = pet ? pet.w : 0;
+        const petH = pet ? pet.h : 0;
+        const work = desktopWorkRect();
+        const sx = clampNumber(
+            work.x + visual.x,
+            work.x,
+            work.x + Math.max(0, work.w - petW)
+        );
+        const sy = clampNumber(
+            work.y + visual.y,
+            work.y,
+            work.y + Math.max(0, work.h - petH)
+        );
+        const minWinX = work.x;
+        const maxWinX = work.x + Math.max(0, work.w - desktopWindowSize.width);
+        const minWinY = work.y;
+        const maxWinY = work.y + Math.max(0, work.h - desktopWindowSize.height);
+        const winX = Math.round(clampNumber(sx - desktopLocal.x, minWinX, Math.max(minWinX, maxWinX)));
+        const winY = Math.round(clampNumber(sy - desktopLocal.y, minWinY, Math.max(minWinY, maxWinY)));
+        if (winX !== desktopPos.x || winY !== desktopPos.y) {
+            desktopPos = { x: winX, y: winY };
+            try {
+                Windows.Open(DESKTOP_WINDOW_ID, { x: desktopPos.x, y: desktopPos.y });
+            } catch (err) {
+                Console.Warn("DSPet desktop window move failed:", String(err));
+            }
+        }
+    }
+
+    function desktopDragMove(dx, dy) {
+        if (!desktopDragging || !desktopDragOrigin || !desktopDragSim) return false;
+        const delta = desktopDragCumulative(dx, dy);
+        const visual = desktopDragAdvance(delta);
+        if (!visual) return false;
+        desktopDragVisual = visual;
+        applyDesktopDragVisual(visual);
         return true;
+    }
+
+    function desktopDragRelease(dx, dy) {
+        if (!desktopDragging || !desktopDragOrigin || !desktopDragSim) {
+            resetDesktopDrag();
+            return null;
+        }
+        const origin = desktopDragOrigin;
+        const sim = desktopDragSim;
+        const delta = desktopDragCumulative(dx, dy);
+        const visual = desktopDragAdvance(delta) || desktopDragVisual || { x: origin.x, y: origin.y };
+        desktopDragVisual = visual;
+        applyDesktopDragVisual(visual);
+        let vx = 0;
+        let vy = 0;
+        const now = Date.now();
+        const cutoff = now - 160;
+        const recent = sim.samples.filter((s) => s.t >= cutoff);
+        if (recent.length >= 2) {
+            const first = recent[0];
+            const last = recent[recent.length - 1];
+            const dt = (last.t - first.t) / 1000;
+            if (dt >= 0.012) {
+                vx = (last.x - first.x) / dt;
+                vy = (last.y - first.y) / dt;
+            }
+        }
+        const result = {
+            dx: visual.x - origin.x,
+            dy: visual.y - origin.y,
+            vx,
+            vy,
+        };
+        resetDesktopDrag();
+        return result;
     }
 
     function syncDesktopViewport() {
@@ -364,37 +502,7 @@ module.exports = plugin.defineWindow((ctx) => {
     function syncDesktopPet(pet) {
         if (!desktopWindowOpen || !Windows || !desktopPos || !pet) return;
         const work = desktopWorkRect();
-        let visualX = pet.x;
-        let visualY = pet.y;
-        if (desktopDragging && desktopDragOrigin) {
-            // Keep the pointer inside the 460x620 aux window while the engine spring lags behind
-            // it; otherwise Rune cancels the held drag halfway. Bound the visual lag from the
-            // real grab offset and current local pet rect so the pointer stays at least 8 px
-            // inside the aux window in every direction; the engine catches up and snaps to the
-            // pointer target on release.
-            const targetX = desktopDragOrigin.x + desktopDragPointerDelta.x;
-            const targetY = desktopDragOrigin.y + desktopDragPointerDelta.y;
-            const local = desktopLocal || desktopAnchorLocal(pet);
-            const grab = desktopDragGrab || { x: pet.w / 2, y: pet.h / 2 };
-            const safe = 8;
-            const minLagX = Math.max(-DESKTOP_DRAG_LAG_X, -local.x - grab.x + safe);
-            const maxLagX = Math.min(
-                DESKTOP_DRAG_LAG_X,
-                desktopWindowSize.width - local.x - grab.x - safe
-            );
-            const minLagY = Math.max(-DESKTOP_DRAG_LAG_Y, -local.y - grab.y + safe);
-            const maxLagY = Math.min(
-                DESKTOP_DRAG_LAG_Y,
-                desktopWindowSize.height - local.y - grab.y - safe
-            );
-            visualX =
-                pet.x +
-                clampNumber(targetX - pet.x, Math.min(minLagX, maxLagX), Math.max(minLagX, maxLagX));
-            visualY =
-                pet.y +
-                clampNumber(targetY - pet.y, Math.min(minLagY, maxLagY), Math.max(minLagY, maxLagY));
-        }
-        const layout = desktopLayoutForPetScreen(work.x + visualX, work.y + visualY);
+        const layout = desktopLayoutForPetScreen(work.x + pet.x, work.y + pet.y);
         if (!desktopLocal) desktopLocal = layout.local;
         if (layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y) {
             desktopPos = layout.pos;
