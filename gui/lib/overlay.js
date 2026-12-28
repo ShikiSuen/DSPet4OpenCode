@@ -83,8 +83,8 @@ function parseHitRows(rows) {
     return rects;
 }
 
-function petHitRects(pet, anim) {
-    const def = env.catalog && env.catalog.animations ? env.catalog.animations[anim] : null;
+function petHitRects(pet, anim, animations) {
+    const def = animations ? animations[anim] : null;
     const rows = def && typeof def.hitRows === "string" ? def.hitRows : "";
     let grid = hitGridCache.get(rows);
     if (grid === undefined) {
@@ -551,7 +551,11 @@ function createOverlay(env) {
         const children = [];
         if (desktop) {
             children.push(ui.box({ key: "dspet-clip-box-" + pet.id, w: "full", h: "full" }, [media]));
-            const rects = petHitRects(pet, hitAnim);
+            const rects = petHitRects(
+                pet,
+                hitAnim,
+                env.catalog && env.catalog.animations ? env.catalog.animations : null
+            );
             rects.forEach((rect, index) => {
                 children.push(
                     ui.box(
