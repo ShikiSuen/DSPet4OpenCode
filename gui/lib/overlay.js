@@ -179,6 +179,8 @@ function bubbleTailNode(ui, bubble, bubbleW, bubbleH, left, top, pet) {
 function createOverlay(env) {
     const { ui, t } = env;
     const clips = new Map();
+    const pendingClips = new Map();
+    const imageClips = new Map();
 
     function desktopMode() {
         return typeof env.desktopWindowMode === "function" && env.desktopWindowMode() === true;
@@ -200,31 +202,146 @@ function createOverlay(env) {
 
     function releaseClip(petId) {
         const current = clips.get(petId);
-        if (!current) return;
-        clips.delete(petId);
-        env.releaseVideo(current.handle);
+        if (current) {
+            clips.delete(petId);
+            env.releaseVideo(current.handle);
+        }
+        const pending = pendingClips.get(petId);
+        if (pending) {
+            pendingClips.delete(petId);
+            env.releaseVideo(pending.handle);
+        }
+    }
+
+    function releaseVideoClips() {
+        for (const petId of Array.from(clips.keys())) releaseClip(petId);
+        for (const petId of Array.from(pendingClips.keys())) releaseClip(petId);
     }
 
     function releaseAllClips() {
-        for (const petId of Array.from(clips.keys())) releaseClip(petId);
+        releaseVideoClips();
+        imageClips.clear();
+    }
+
+    function clipMatches(clip, pet) {
+        return !!(clip && clip.token === pet.animToken && clip.file === pet.file);
     }
 
     function ensureClip(pet) {
         const rate = typeof env.videoRate === "function" ? env.videoRate() : 2;
         const current = clips.get(pet.id);
-        if (current && current.token === pet.animToken && current.file === pet.file) {
+        if (clipMatches(current, pet)) {
             if (current.rate !== rate) {
                 if (typeof env.setVideoRate === "function") env.setVideoRate(current.handle, rate);
                 current.rate = rate;
             }
-            return current;
+            return Object.assign({}, current, {
+                status: env.videoStatus(current.handle),
+                pendingKey: "",
+            });
         }
-        if (current) releaseClip(pet.id);
-        const handle = env.openVideo(pet.file);
-        if (handle == null) return null;
-        const next = { token: pet.animToken, file: pet.file, handle, rate };
-        clips.set(pet.id, next);
-        return next;
+        let pending = pendingClips.get(pet.id);
+        if (!clipMatches(pending, pet)) {
+            if (pending) env.releaseVideo(pending.handle);
+            const handle = env.openVideo(pet.file);
+            if (handle == null) {
+                pendingClips.delete(pet.id);
+                if (current) {
+                    return Object.assign({}, current, {
+                        status: env.videoStatus(current.handle),
+                        pendingKey: "",
+                    });
+                }
+                return null;
+            }
+            pending = { token: pet.animToken, file: pet.file, handle, rate };
+            pendingClips.set(pet.id, pending);
+        }
+        if (pending.rate !== rate) {
+            if (typeof env.setVideoRate === "function") env.setVideoRate(pending.handle, rate);
+            pending.rate = rate;
+        }
+        const pendingStatus = env.videoStatus(pending.handle);
+        const ready = pendingStatus === "ready" || pendingStatus === "playing" || pendingStatus === "ended";
+        if (ready) {
+            if (current) env.releaseVideo(current.handle);
+            pendingClips.delete(pet.id);
+            clips.set(pet.id, pending);
+            return Object.assign({}, pending, { status: pendingStatus, pendingKey: "" });
+        }
+        if (pendingStatus === "failed") {
+            if (current) {
+                env.releaseVideo(pending.handle);
+                pendingClips.delete(pet.id);
+                return Object.assign({}, current, {
+                    status: env.videoStatus(current.handle),
+                    pendingKey: "",
+                });
+            }
+            pendingClips.delete(pet.id);
+            clips.set(pet.id, pending);
+            return Object.assign({}, pending, { status: pendingStatus, pendingKey: "" });
+        }
+        // Keep the previous clip on screen until the new video is ready; rendering the
+        // still-loading handle would replace the pet with its static poster (or nothing).
+        if (current) {
+            return Object.assign({}, current, {
+                status: env.videoStatus(current.handle),
+                pendingKey: pending.token + ":" + pending.file + ":" + pendingStatus,
+            });
+        }
+        return Object.assign({}, pending, {
+            status: pendingStatus,
+            pendingKey: pending.token + ":" + pending.file + ":" + pendingStatus,
+        });
+    }
+
+    function imagePet(pet) {
+        const targetFile = webpFileFor(pet);
+        const target = env.image(targetFile);
+        const prev = imageClips.get(pet.id);
+        if (target.status === "loaded") {
+            const shown = { token: pet.animToken, file: targetFile, imageId: target.id };
+            imageClips.set(pet.id, shown);
+            return Object.assign({}, pet, {
+                videoId: null,
+                videoStatus: "off",
+                renderedToken: shown.token,
+                imageId: shown.imageId,
+                imageStatus: target.status,
+                mediaPending: "",
+            });
+        }
+        if (prev) {
+            const old = env.image(prev.file);
+            if (old.status !== "failed") {
+                imageClips.set(pet.id, {
+                    token: prev.token,
+                    file: prev.file,
+                    imageId: old.id,
+                });
+                return Object.assign({}, pet, {
+                    videoId: null,
+                    videoStatus: "off",
+                    renderedToken: prev.token,
+                    imageId: old.id,
+                    imageStatus: old.status,
+                    mediaPending: target.id + ":" + target.status + ":" + pet.animToken,
+                });
+            }
+            imageClips.delete(pet.id);
+        }
+        // First load (or a broken previous image): show the lightweight preview until the
+        // requested clip finishes decoding instead of an empty transparent frame.
+        const placeholder = env.image(previewFile());
+        return Object.assign({}, pet, {
+            videoId: null,
+            videoStatus: "off",
+            renderedToken: 0,
+            imageId: placeholder.id,
+            imageStatus: placeholder.status,
+            mediaPending: target.id + ":" + target.status + ":" + pet.animToken,
+        });
     }
 
     function viewport() {
@@ -356,7 +473,7 @@ function createOverlay(env) {
                     [
                         pet.videoId != null
                             ? ui.video({
-                                  key: "dspet-clip-" + pet.id + "-" + pet.animToken,
+                                  key: "dspet-clip-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
                                   video: pet.videoId,
                                   poster: previewFile(),
                                   w: pet.w,
@@ -367,7 +484,7 @@ function createOverlay(env) {
                                   loop: true,
                               })
                             : ui.image({
-                                  key: "dspet-clip-image-" + pet.id + "-" + pet.animToken,
+                                  key: "dspet-clip-image-" + pet.id + "-" + (pet.renderedToken != null ? pet.renderedToken : pet.animToken),
                                   image: pet.imageId,
                                   w: pet.w,
                                   h: pet.h,
@@ -702,28 +819,28 @@ function createOverlay(env) {
         // use animated WebP through Images. Include async media status in the memo
         // version so loading/failure fallbacks can redraw.
         const useVideo = videoMode();
-        if (!useVideo) releaseAllClips();
+        if (!useVideo) releaseVideoClips();
         const pets = state.pets.map((pet) => {
             if (useVideo) {
                 const clip = ensureClip(pet);
                 const fallback = env.image(previewFile());
                 return Object.assign({}, pet, {
                     videoId: clip ? clip.handle : null,
-                    videoStatus: clip ? env.videoStatus(clip.handle) : "missing",
+                    videoStatus: clip ? clip.status || env.videoStatus(clip.handle) : "missing",
+                    renderedToken: clip ? clip.token : pet.animToken,
+                    mediaPending: clip && clip.pendingKey ? clip.pendingKey : "",
                     imageId: fallback.id,
                     imageStatus: fallback.status,
                 });
             }
-            const img = env.image(webpFileFor(pet));
-            return Object.assign({}, pet, {
-                videoId: null,
-                videoStatus: "off",
-                imageId: img.id,
-                imageStatus: img.status,
-            });
+            return imagePet(pet);
         });
         const mediaKey = pets
-            .map((p) => (p.videoId != null ? "v:" + p.videoStatus : "i:" + p.imageStatus))
+            .map((p) =>
+                p.videoId != null
+                    ? "v:" + p.videoStatus + ":" + p.mediaPending
+                    : "i:" + p.imageStatus + ":" + p.mediaPending
+            )
             .join(",");
         const menuVersion = env.menuChanged && typeof env.menuChanged.Version === "function" ? env.menuChanged.Version() : 0;
         return view.Memo(
