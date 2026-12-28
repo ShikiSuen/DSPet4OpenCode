@@ -230,8 +230,14 @@ module.exports = plugin.defineWindow((ctx) => {
             const height = desktopWindowSize.height;
             const opts = { width, height, alwaysOnTop: true, clickThrough: false };
             if (display) {
-                opts.x = Math.round(display.workX + display.workWidth - width - 24);
-                opts.y = Math.round(display.workY + 24);
+                // Rune reports display geometry in physical pixels while WindowOpenOptions
+                // expects logical desktop points; convert with the display scale.
+                const scale = typeof display.scale === "number" && display.scale > 0 ? display.scale : 1;
+                const workX = display.workX / scale;
+                const workY = display.workY / scale;
+                const workWidth = display.workWidth / scale;
+                opts.x = Math.round(workX + workWidth - width - 24);
+                opts.y = Math.round(workY + 24);
             }
             try {
                 Windows.Open(DESKTOP_WINDOW_ID, opts);
