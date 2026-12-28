@@ -149,6 +149,7 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `randomActions` | `true` | 隨機動作池（小動作／玩耍／吃什麼／時節／文字） |
 | `clickReactions` | `true` | 點擊回應 |
 | `workSync` | `true` | 跟隨 OpenCode 工作階段狀態 |
+| `macosWebp` | Intel Mac `true`／Apple silicon `false` | macOS 改用 WebP 素材（降低影片解碼負擔）；其他平台固定使用 WebP |
 | `whisperEnabled` | `true` | 自動碎碎念 |
 | `whisperIntervalMin` | `4` | 自動碎碎念間隔（1–60 分鐘） |
 | `aiChat` | `true` | 寵物聊天使用 OpenCode 模型（失敗退回內建回覆） |
@@ -248,7 +249,7 @@ scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到
 - **AI 依賴 OpenCode 伺服器**：AI 聊天／AI 碎碎念需要伺服器在線且模型可用；失敗時聊天退回內建回覆並在對話窗顯示原因，AI 碎碎念退回內建台詞。
 - **無語音、無餘額、無天氣、無自訂寵物種類**：見上方對照表。
 - **動畫鏡像**：`facing` 只用於移動方向，素材本身不鏡像翻轉。
-- **平台素材差異**：macOS 用 HEVC-alpha MOV + `ui.video`（`Video.SetRate(2)`）；Windows／Linux／Web 用 640×360、6 fps 取樣（12 fps 播放、2×）q30 的 animated WebP + `ui.image`。Windows／Linux 的 WebP 解碼由 OpenCode 內建 Rune 圖片管線處理，不依賴 `ui.video` 的平台編解碼器。
+- **平台素材差異**：macOS 預設用 HEVC-alpha MOV + `ui.video`（`Video.SetRate(2)`）；可在 Settings → DSPet 開啟 macOS 專屬的 `macosWebp` 改用 WebP（Intel Mac 預設開啟、Apple silicon 預設關閉，適合降低系統負擔）。Windows／Linux／Web 固定用 640×360、6 fps 取樣（12 fps 播放、2×）q30 的 animated WebP + `ui.image`。Windows／Linux 的 WebP 解碼由 OpenCode 內建 Rune 圖片管線處理，不依賴 `ui.video` 的平台編解碼器。
 - **字型**：未打包 dsh-pet 的中文字型（`上首軟糖體.ttf` 4 MB），介面與氣泡使用 OpenCode／系統字型。
 
 ## 授權

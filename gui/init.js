@@ -60,7 +60,6 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     })();
     const platformId = safeCall(() => App.Platform, "");
-    const usesMovVideo = platformId === "macos";
 
     let state = null;
     let engineInfo = null;
@@ -154,7 +153,8 @@ module.exports = plugin.defineWindow((ctx) => {
             const imgState = Images.State(id);
             return { id, status: (imgState && imgState.status) || "loading" };
         },
-        useVideo: () => usesMovVideo,
+        platform: platformId,
+        useVideo: () => useMovVideo(),
         openVideo: (file) => {
             if (!Video) return null;
             try {
@@ -183,6 +183,12 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         },
     };
+
+    function useMovVideo() {
+        if (platformId !== "macos") return false;
+        const cfg = state && state.config;
+        return !(cfg && cfg.macosWebp === true);
+    }
 
     function send(command) {
         if (!sidecar) return false;
@@ -720,6 +726,13 @@ module.exports = plugin.defineWindow((ctx) => {
             { id: "dspet-reminders-enabled", title: t("settings.remindersEnabled.title"), keywords: "todo reminders due" },
             { id: "dspet-dataDir", title: t("settings.dataDir.title"), keywords: "data folder json config notes todos" },
         ];
+        if (platformId === "macos") {
+            entries.push({
+                id: "dspet-macos-webp",
+                title: t("settings.macosWebp.title"),
+                keywords: "webp mov video hevc animation performance intel apple silicon",
+            });
+        }
         add(
             ctx.AddSettingsPage({
                 id: "dspet",

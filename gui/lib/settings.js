@@ -191,14 +191,22 @@ function createSettings(env) {
         ]);
 
         const hostReduced = App.ReducedMotion();
-        const appearance = ui.settingsList({ key: "dspet-list-appearance", title: t("settings.section.appearance") }, [
+        const appearanceRows = [
             switchRow("dspet-reduced-motion", "settings.reducedMotion.title", "settings.reducedMotion.description", "reducedMotion", hostReduced),
+        ];
+        if (env.platform === "macos") {
+            appearanceRows.push(
+                switchRow("dspet-macos-webp", "settings.macosWebp.title", "settings.macosWebp.description", "macosWebp")
+            );
+        }
+        appearanceRows.push(
             switchRow("dspet-show-name", "settings.showName.title", "settings.showName.description", "showNameOnHover"),
             switchRow("dspet-sound", "settings.sound.title", "settings.sound.description", "sound"),
             switchRow("dspet-rigid-drag", "settings.rigidDrag.title", "settings.rigidDrag.description", "rigidDrag"),
             switchRow("dspet-flight-tilt", "settings.flightTilt.title", "settings.flightTilt.description", "flightTilt"),
-            sliderRow("dspet-throw-power", "settings.throwPower.title", "settings.throwPower.description", "throwPower", 0.4, 2.0, 0.1, true),
-        ]);
+            sliderRow("dspet-throw-power", "settings.throwPower.title", "settings.throwPower.description", "throwPower", 0.4, 2.0, 0.1, true)
+        );
+        const appearance = ui.settingsList({ key: "dspet-list-appearance", title: t("settings.section.appearance") }, appearanceRows);
 
         const behavior = ui.settingsList({ key: "dspet-list-behavior", title: t("settings.section.behavior") }, [
             switchRow("dspet-auto-roam", "settings.autoRoam.title", "settings.autoRoam.description", "autoRoam"),

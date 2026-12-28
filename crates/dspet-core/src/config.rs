@@ -83,12 +83,25 @@ pub struct Config {
     pub language: String,
     /// Show the pet's name when hovering.
     pub show_name_on_hover: bool,
+    /// On macOS, use the animated WebP fallback instead of HEVC MOV video.
+    /// Defaults to true on Intel Macs and false on Apple silicon.
+    pub macos_webp: bool,
     /// Scale applied to throw velocity (0.4..=2.0).
     pub throw_power: f64,
     /// Use a stiff, immediate drag follow instead of a spring.
     pub rigid_drag: bool,
     /// Tilt the pet while it flies through the air.
     pub flight_tilt: bool,
+}
+
+/// Intel Macs default to WebP to reduce video-decoder load; Apple silicon
+/// defaults to the full-quality HEVC-alpha MOV path.
+pub fn default_macos_webp_for(os: &str, arch: &str) -> bool {
+    os == "macos" && arch == "x86_64"
+}
+
+fn default_macos_webp() -> bool {
+    default_macos_webp_for(std::env::consts::OS, std::env::consts::ARCH)
 }
 
 impl Default for Config {
@@ -118,6 +131,7 @@ impl Default for Config {
             reduced_motion: false,
             language: "auto".to_owned(),
             show_name_on_hover: true,
+            macos_webp: default_macos_webp(),
             throw_power: 1.0,
             rigid_drag: false,
             flight_tilt: true,
@@ -231,6 +245,22 @@ mod tests {
         assert_eq!(c.throw_power, 2.0);
         assert_eq!(c.margin_x, 28.0);
         assert_eq!(c.language, "auto");
+    }
+
+    #[test]
+    fn macos_webp_defaults_by_architecture() {
+        assert!(default_macos_webp_for("macos", "x86_64"));
+        assert!(!default_macos_webp_for("macos", "aarch64"));
+        assert!(!default_macos_webp_for("linux", "x86_64"));
+        let default = Config::default();
+        assert_eq!(
+            default.macos_webp,
+            default_macos_webp_for(std::env::consts::OS, std::env::consts::ARCH)
+        );
+        // Existing config.json files without the new field pick the same
+        // architecture-dependent default.
+        let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
+        assert_eq!(legacy.macos_webp, default.macos_webp);
     }
 
     #[test]

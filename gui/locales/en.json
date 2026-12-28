@@ -180,6 +180,8 @@
   "settings.section.appearance": "Appearance & motion",
   "settings.reducedMotion.title": "Reduce motion",
   "settings.reducedMotion.description": "Instant drags, no roaming or flight tilt.",
+  "settings.macosWebp.title": "Use WebP animations on macOS",
+  "settings.macosWebp.description": "Use the lower-overhead WebP fallback instead of HEVC video. Default: on for Intel Macs, off for Apple silicon.",
   "settings.showName.title": "Show name on hover",
   "settings.showName.description": "Show a little name tag while the pointer is over the pet.",
   "settings.sound.title": "Click sound",
