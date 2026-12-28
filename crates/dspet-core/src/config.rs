@@ -137,7 +137,7 @@ impl Default for Config {
             margin_x: 28.0,
             margin_y: 180.0,
             companions: 0,
-            auto_roam: true,
+            auto_roam: false,
             random_actions: true,
             click_reactions: true,
             work_sync: true,
@@ -247,6 +247,7 @@ mod tests {
         let mut c = Config::default();
         assert!(!c.sanitize());
         assert_eq!(c.corner, Corner::TopRight);
+        assert!(!c.auto_roam);
         assert!(c.visible);
     }
 

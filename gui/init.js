@@ -95,7 +95,8 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopWindowOpen = false;
     let desktopPos = null;
     let desktopLocal = null;
-    let desktopDragLocal0 = null;
+    let desktopDragPressPos = null;
+    let desktopDragging = false;
     let desktopLeader = false;
     let leaderStore = null;
     let desktopSuspendedForShow = false;
@@ -172,9 +173,10 @@ module.exports = plugin.defineWindow((ctx) => {
         },
         desktopWindowMode: () => desktopWindowActive(),
         desktopPetLocal: () => (desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null),
+        desktopEngineViewport: () => desktopEngineViewport(),
         beginDesktopDrag: () => beginDesktopDrag(),
-        queueDesktopWindowMove: (dx, dy) => queueDesktopWindowMove(dx, dy),
-        finishDesktopDrag: (dx, dy) => finishDesktopDrag(dx, dy),
+        desktopDragDelta: (dx, dy) => desktopDragDelta(dx, dy),
+        finishDesktopDrag: () => finishDesktopDrag(),
         renderDesktopMenu: (view, width, height) => (menu ? menu.renderDesktop(view, width, height) : null),
         runMenuAction: (petId, id) => handleMenuAction(petId, id),
         sidecarStatus: () => (sidecar ? sidecar.status() : "starting"),
@@ -247,12 +249,25 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function desktopHomeLocal(pet) {
+    function desktopWorkRect() {
+        const display = primaryDisplay();
+        return display
+            ? logicalWorkRect(display)
+            : { x: 0, y: 0, w: desktopWindowSize.width, h: desktopWindowSize.height };
+    }
+
+    function desktopEngineViewport() {
+        const work = desktopWorkRect();
+        return { width: work.w, height: work.h };
+    }
+
+    function desktopAnchorLocal(pet) {
         const w = pet ? pet.w : 0;
         const h = pet ? pet.h : 0;
-        const homeX = pet ? clampNumber(pet.x, 0, Math.max(0, desktopWindowSize.width - w)) : 0;
-        const homeY = pet ? clampNumber(pet.y, 0, Math.max(0, desktopWindowSize.height - h)) : 0;
-        return { x: homeX, y: homeY };
+        return {
+            x: Math.max(0, (desktopWindowSize.width - w) / 2),
+            y: Math.max(0, (desktopWindowSize.height - h) / 2),
+        };
     }
 
     // Keep the aux window itself inside the work area (macOS clamps windows at the screen
@@ -266,9 +281,8 @@ module.exports = plugin.defineWindow((ctx) => {
         const petH = pet ? pet.h : 0;
         const maxLocalX = Math.max(0, W - petW);
         const maxLocalY = Math.max(0, H - petH);
-        const home = desktopHomeLocal(pet);
-        const display = primaryDisplay();
-        const work = display ? logicalWorkRect(display) : { x: 0, y: 0, w: 0, h: 0 };
+        const home = desktopAnchorLocal(pet);
+        const work = desktopWorkRect();
         const minScreenX = work.x;
         const maxScreenX = work.x + Math.max(0, work.w - petW);
         const minScreenY = work.y;
@@ -292,30 +306,48 @@ module.exports = plugin.defineWindow((ctx) => {
     }
 
     function resetDesktopDrag() {
-        desktopDragLocal0 = null;
+        desktopDragging = false;
+        desktopDragPressPos = null;
     }
 
     function beginDesktopDrag() {
-        desktopDragLocal0 = desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null;
+        desktopDragging = true;
+        desktopDragPressPos = desktopPos ? { x: desktopPos.x, y: desktopPos.y } : null;
     }
 
-    function applyDesktopDragMove(dx, dy) {
-        if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal) return false;
-        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
-        // Rune reports drag dx/dy in window points relative to the current auxiliary-window
-        // origin. The pet's screen target is the current window origin plus the pet's local
-        // position at drag start plus that delta; this stays exact even when the window hits a
-        // work-area edge and the pet has to slide inside the window instead. Apply directly:
-        // Rune delivers at most one coalesced pointer move per frame, and deferring this to a
-        // timer/task wakes the parent host asynchronously mid-drag, which cancels the aux
-        // window's Rune drag.
-        const anchor = desktopDragLocal0 || desktopLocal;
-        const targetScreenX = desktopPos.x + anchor.x + dx;
-        const targetScreenY = desktopPos.y + anchor.y + dy;
-        const layout = desktopLayoutForPetScreen(targetScreenX, targetScreenY);
-        const movedWindow = layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y;
-        const movedLocal = layout.local.x !== desktopLocal.x || layout.local.y !== desktopLocal.y;
-        if (movedWindow) {
+    // Rune reports pointer travel in current aux-window coordinates. Add the window displacement
+    // since the press to recover the cumulative pointer delta in work-area/screen coordinates
+    // that the engine expects for drag_move/drag_up velocity sampling.
+    function desktopDragDelta(dx, dy) {
+        const shiftX = desktopDragPressPos && desktopPos ? desktopPos.x - desktopDragPressPos.x : 0;
+        const shiftY = desktopDragPressPos && desktopPos ? desktopPos.y - desktopDragPressPos.y : 0;
+        return {
+            dx: (Number.isFinite(dx) ? dx : 0) + shiftX,
+            dy: (Number.isFinite(dy) ? dy : 0) + shiftY,
+        };
+    }
+
+    function finishDesktopDrag() {
+        resetDesktopDrag();
+        return true;
+    }
+
+    function syncDesktopViewport() {
+        if (!desktopWindowOpen) return;
+        const vp = desktopEngineViewport();
+        if (!(vp.width >= 200 && vp.height >= 200)) return;
+        if (env.lastViewport.width !== vp.width || env.lastViewport.height !== vp.height) {
+            env.lastViewport = { width: vp.width, height: vp.height };
+            send({ type: "viewport", width: vp.width, height: vp.height });
+        }
+    }
+
+    function syncDesktopPet(pet) {
+        if (!desktopWindowOpen || !Windows || !desktopPos || !pet) return;
+        const work = desktopWorkRect();
+        const layout = desktopLayoutForPetScreen(work.x + pet.x, work.y + pet.y);
+        if (!desktopLocal) desktopLocal = layout.local;
+        if (layout.pos.x !== desktopPos.x || layout.pos.y !== desktopPos.y) {
             desktopPos = layout.pos;
             try {
                 Windows.Open(DESKTOP_WINDOW_ID, { x: desktopPos.x, y: desktopPos.y });
@@ -323,29 +355,12 @@ module.exports = plugin.defineWindow((ctx) => {
                 Console.Warn("DSPet desktop window move failed:", String(err));
             }
         }
-        if (movedLocal) {
+        // During an active drag, changing the aux window's rendered tree would cancel Rune's
+        // held drag. The window still follows the engine-driven pet position each snapshot; slide
+        // the local offset only once the drag ends (mainly needed at work-area edges).
+        if (!desktopDragging && (layout.local.x !== desktopLocal.x || layout.local.y !== desktopLocal.y)) {
             desktopLocal = layout.local;
-            try {
-                uiChanged.Fire();
-            } catch {}
         }
-        return true;
-    }
-
-    function queueDesktopWindowMove(dx, dy) {
-        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
-        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
-        return applyDesktopDragMove(dx, dy);
-    }
-
-    function finishDesktopDrag(dx, dy) {
-        if (!desktopWindowOpen || !Windows || !desktopPos || !desktopLocal) {
-            desktopDragLocal0 = null;
-            return false;
-        }
-        const ok = applyDesktopDragMove(dx, dy);
-        desktopDragLocal0 = null;
-        return ok;
     }
 
     function clampNumber(value, min, max) {
@@ -387,6 +402,10 @@ module.exports = plugin.defineWindow((ctx) => {
                     desktopPos = { x: opts.x, y: opts.y };
                 }
                 desktopWindowOpen = true;
+                desktopLocal = null;
+                syncDesktopViewport();
+                const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+                if (pet) syncDesktopPet(pet);
             } catch (err) {
                 Console.Warn("DSPet desktop window open failed:", String(err));
             }
@@ -397,6 +416,7 @@ module.exports = plugin.defineWindow((ctx) => {
                 Windows.Close(DESKTOP_WINDOW_ID);
             } catch {}
             desktopWindowOpen = false;
+            desktopLocal = null;
         }
     }
 
@@ -707,23 +727,14 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         }
         syncDesktopWindow();
-        if (desktopWindowOpen && !desktopLocal) {
+        if (desktopWindowOpen) {
+            syncDesktopViewport();
             const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
-            if (
-                pet &&
-                pet.w <= desktopWindowSize.width &&
-                pet.h <= desktopWindowSize.height &&
-                pet.x >= 0 &&
-                pet.y >= 0 &&
-                pet.x <= desktopWindowSize.width - pet.w + 0.01 &&
-                pet.y <= desktopWindowSize.height - pet.h + 0.01
-            ) {
-                // The first snapshot can predate the desktop viewport update; wait for a
-                // local position that fits the aux window before anchoring the pet inside it.
-                desktopLocal = desktopHomeLocal(pet);
-            }
+            if (pet) syncDesktopPet(pet);
         }
-        changed.Fire();
+        // A snapshot mid-drag must not re-render the aux window (Rune cancels a held drag when
+        // its tree rebuilds). syncDesktopPet already moved the window to the engine position.
+        if (!desktopDragging) changed.Fire();
     }
 
     function handleEngineMessage(message) {

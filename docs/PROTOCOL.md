@@ -164,7 +164,7 @@ GUI 收到 `open_chat` 開啟聊天窗。
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
       }
     ],
-    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": true, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
+    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": false, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
     "todos": [
       { "id": "t-...", "text": "買牛奶", "done": false, "createdAt": 1798398000000, "dueAt": 1798400000000, "completedAt": null, "lastRemindedAt": null }
     ],

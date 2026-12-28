@@ -376,14 +376,17 @@ function createOverlay(env) {
         if (!env.drag || env.drag.petId !== petId) return;
         if (phase === "move") {
             if (desktop) {
-                // Because the aux window follows the pointer, Rune's dx/dy is the residual
-                // relative to that window's current origin. Track accumulated travel for click
-                // suppression and move the window/pet directly in init.js. Do not forward
-                // drag_move to the engine: its snapshot wakes the parent host to rebuild the
-                // aux window mid-drag, which cancels the Rune drag on the second update.
+                // Rune's dx/dy is relative to the moving aux-window origin; convert it to the
+                // cumulative pointer delta the engine expects. The engine spring/throw physics
+                // moves the pet, and init.js follows each snapshot with the OS window. Snapshots
+                // during the drag skip changed.Fire so the aux tree is not rebuilt mid-gesture.
                 env.drag.travel = (env.drag.travel || 0) + Math.abs(dx) + Math.abs(dy);
                 if (env.drag.travel > 4) env.drag.moved = true;
-                if (typeof env.queueDesktopWindowMove === "function") env.queueDesktopWindowMove(dx, dy);
+                const delta =
+                    typeof env.desktopDragDelta === "function"
+                        ? env.desktopDragDelta(dx, dy)
+                        : { dx, dy };
+                env.send({ type: "pointer", petId, event: { phase: "drag_move", dx: delta.dx, dy: delta.dy } });
             } else {
                 if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
                 env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
@@ -396,9 +399,12 @@ function createOverlay(env) {
             let releaseDx = dx;
             let releaseDy = dy;
             if (desktop) {
-                if (typeof env.finishDesktopDrag === "function") env.finishDesktopDrag(dx, dy);
-                releaseDx = 0;
-                releaseDy = 0;
+                if (typeof env.desktopDragDelta === "function") {
+                    const delta = env.desktopDragDelta(dx, dy);
+                    releaseDx = delta.dx;
+                    releaseDy = delta.dy;
+                }
+                if (typeof env.finishDesktopDrag === "function") env.finishDesktopDrag();
             }
             env.drag = null;
             if (moved) env.suppressClickUntil = Date.now() + 320;
@@ -815,12 +821,21 @@ function createOverlay(env) {
         const width = props && typeof props.width === "number" && props.width > 0 ? props.width : 0;
         const height = props && typeof props.height === "number" && props.height > 0 ? props.height : 0;
         if (width > 0 && height > 0) {
+            let vpWidth = width;
+            let vpHeight = height;
+            if (desktopMode() && typeof env.desktopEngineViewport === "function") {
+                const vp = env.desktopEngineViewport();
+                if (vp && typeof vp.width === "number" && typeof vp.height === "number" && vp.width > 0 && vp.height > 0) {
+                    vpWidth = vp.width;
+                    vpHeight = vp.height;
+                }
+            }
             const last = viewport();
-            if (last.width !== width || last.height !== height) {
-                env.lastViewport = { width, height };
+            if (last.width !== vpWidth || last.height !== vpHeight) {
+                env.lastViewport = { width: vpWidth, height: vpHeight };
                 // Send synchronously: an auxiliary desktop window renders outside the
                 // main window's task queue, where task.defer callbacks do not run.
-                env.send({ type: "viewport", width, height });
+                env.send({ type: "viewport", width: vpWidth, height: vpHeight });
             }
         }
         const state = env.getState();
