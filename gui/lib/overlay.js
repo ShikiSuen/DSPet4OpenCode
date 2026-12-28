@@ -1,6 +1,6 @@
 // Renders the always-on-top pet layer inside the window.overlay shell slot:
-// HEVC-alpha MOV clips played through ui.video, speech/status bubbles,
-// hover name tag, and pointer input.
+// HEVC-alpha MOV clips on macOS (ui.video) / animated WebP on other platforms
+// (ui.image), speech/status bubbles, hover name tag, and pointer input.
 
 function clamp(value, min, max) {
     if (max < min) return min;
@@ -87,6 +87,16 @@ function createOverlay(env) {
 
     function previewFile() {
         return (env.catalog && env.catalog.preview) || "assets/preview/idle_breathe.webp";
+    }
+
+    function videoMode() {
+        return typeof env.useVideo === "function" ? env.useVideo() === true : true;
+    }
+
+    function webpFileFor(pet) {
+        const anim = env.catalog && env.catalog.animations && env.catalog.animations[pet.anim];
+        if (anim && typeof anim.webp === "string" && anim.webp) return anim.webp;
+        return String(pet.file || "").replace(/\.mov$/i, ".webp");
     }
 
     function releaseClip(petId) {
@@ -201,7 +211,7 @@ function createOverlay(env) {
                                   loop: true,
                               })
                             : ui.image({
-                                  key: "dspet-clip-fallback-" + pet.id,
+                                  key: "dspet-clip-image-" + pet.id + "-" + pet.animToken,
                                   image: pet.imageId,
                                   w: pet.w,
                                   h: pet.h,
@@ -377,20 +387,32 @@ function createOverlay(env) {
         const vh = height > 0 ? height : env.lastViewport.height;
         const hoverVersion = env.hoverChanged.Version();
         const dragKey = env.drag ? env.drag.petId + ":" + (env.drag.moved ? "1" : "0") : "";
-        // Reconcile one native video handle per pet and include playback/image status
-        // in the memo version so loading/failure fallbacks can redraw.
+        // macOS plays HEVC-alpha MOV through managed Video handles; other platforms
+        // use animated WebP through Images. Include async media status in the memo
+        // version so loading/failure fallbacks can redraw.
+        const useVideo = videoMode();
+        if (!useVideo) releaseAllClips();
         const pets = state.pets.map((pet) => {
-            const clip = ensureClip(pet);
-            const fallback = env.image(previewFile());
+            if (useVideo) {
+                const clip = ensureClip(pet);
+                const fallback = env.image(previewFile());
+                return Object.assign({}, pet, {
+                    videoId: clip ? clip.handle : null,
+                    videoStatus: clip ? env.videoStatus(clip.handle) : "missing",
+                    imageId: fallback.id,
+                    imageStatus: fallback.status,
+                });
+            }
+            const img = env.image(webpFileFor(pet));
             return Object.assign({}, pet, {
-                videoId: clip ? clip.handle : null,
-                videoStatus: clip ? env.videoStatus(clip.handle) : "missing",
-                imageId: fallback.id,
-                imageStatus: fallback.status,
+                videoId: null,
+                videoStatus: "off",
+                imageId: img.id,
+                imageStatus: img.status,
             });
         });
         const mediaKey = pets
-            .map((p) => (p.videoId != null ? p.videoStatus : "fallback:" + p.imageStatus))
+            .map((p) => (p.videoId != null ? "v:" + p.videoStatus : "i:" + p.imageStatus))
             .join(",");
         return view.Memo("dspet-overlay", state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey, () => {
             const layers = [];

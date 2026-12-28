@@ -157,7 +157,7 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
         "id": "main", "name": "小鯨", "primary": true,
         "x": 952, "y": 180, "w": 300, "h": 169,
         "anim": "work_working", "animToken": 7,
-        "file": "assets/anim/work_working.mov", "durationMs": 10042,
+        "file": "assets/anim/work_working.mov", "durationMs": 5021,
         "rotate": 0, "scale": 1, "facing": 1,
         "behavior": "working", "sleeping": false, "z": 0,
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
@@ -214,21 +214,22 @@ GUI 收到 `open_chat` 開啟聊天窗；`sound` 依設定播放 `assets/sound/c
 {
   "version": 1, "preset": "whale-maid", "presetLabel": "鯨魚娘 / Whale Maid",
   "preview": "assets/preview/idle_breathe.webp",
-  "width": 640, "height": 360, "fps": 24,
+  "width": 640, "height": 360, "fps": 48, "webpFps": 12,
   "animations": {
     "idle_breathe": {
       "id": "idle_breathe", "file": "assets/anim/idle_breathe.mov",
+      "webp": "assets/anim/idle_breathe.webp",
       "source": "待机呼吸休闲", "label": "待机呼吸休闲", "labelEn": "Idle breathing",
-      "category": "core", "pools": ["idle"], "durationMs": 10042,
+      "category": "core", "pools": ["idle"], "durationMs": 5021,
       "width": 640, "height": 360, "bytes": 658964
     }
   },
   "pools": { "idle": ["idle_breathe"], "turn": ["turn_look_around"], "drag": ["drag_dangle"], "impacts": ["impact_dizzy"], "clicks": ["..."], "moves": ["..."], "whisper": ["..."], "workStatus": ["..."], "balance": ["..."], "sleepStart": ["..."], "sleepLoop": ["..."], "sleepWake": ["..."], "baifan": ["..."] },
   "categories": [{ "id": "fidget", "weight": 20, "label": "小动作", "labelEn": "Fidgets", "actions": ["fidget_hum", "..."] }],
   "animationWeights": { "idle": 10, "turn": 5, "move": 5 },
-  "moveParams": { "move_crab_walk": { "minDist": 60, "maxDist": 240, "margin": 20, "leadSec": 2.0, "tailSec": 2.0 } },
+  "moveParams": { "move_crab_walk": { "minDist": 60, "maxDist": 240, "margin": 20, "leadSec": 1.0, "tailSec": 1.0 } },
   "sleepSets": [{ "start": ["sleep_start"], "loop": ["sleep_loop"], "wake": ["sleep_wake"] }]
 }
 ```
 
-`durationMs` 是 MOV 的長度（毫秒）；`file` 是相對插件資料夾的 HEVC-alpha `.mov` 路徑，由 `Video.Open`／`ui.video` 播放；`preview` 是相對插件資料夾的預覽圖，供對話框與影片載入時使用 `Images.Load`。
+`durationMs` 是 2× 播放後的有效長度（毫秒，約為原始 MOV 長度的一半）；`file` 是相對插件資料夾的 HEVC-alpha `.mov` 路徑（macOS 由 `Video.Open` 開 handle、`Video.SetRate(handle, 2)`、`ui.video` 播放）；`webp` 是同解析度（640×360）、6 fps 取樣後以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback（非 macOS 由 `ui.image` 播放）；`preview` 是相對插件資料夾的預覽圖，供對話框與 macOS 影片載入時使用 `Images.Load`。`fps` 是 MOV 等效播放率 48；`webpFps` 是 WebP 播放率 12。

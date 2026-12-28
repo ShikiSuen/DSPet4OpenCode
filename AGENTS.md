@@ -8,7 +8,7 @@ DSPet 是 **OpenCode Desktop 專用的鯨魚娘（whale-maid）寵物 addon**：
 
 - `crates/dspet-core/`：Rust 引擎（lib + `dspet-core` sidecar binary）。負責模擬、物理、動畫排程、工作狀態、氣泡、待辦提醒、筆記、聊天記憶、AI 請求編排與 JSON 持久化。
 - `gui/`：OpenCode GUI plugin（CommonJS `.js`，契約 1.22，`plugin.toml`）。只負責原生渲染、主機服務整合與設定／對話框 UI。
-- `scripts/`：`build_assets.py`（dsh-pet-mov HEVC-alpha MOV → `gui/assets/anim/*.mov` + catalog）、`install.sh`、`uninstall.sh`。
+- `scripts/`：`build_assets.py`（dsh-pet-mov HEVC-alpha MOV → `gui/assets/anim/*.mov`；另用 dsh-pet WebM 轉 640×360／6 fps／q30 WebP fallback → `*.webp` + catalog）、`install.sh`、`uninstall.sh`。
 - `docs/`：`ARCHITECTURE.md`、`PROTOCOL.md`、`plugin.schema.json`、截圖。
 
 開始改動前先讀：`README.md` → `docs/ARCHITECTURE.md` → 相關原始碼。協議／資料格式改動另讀 `docs/PROTOCOL.md`。
@@ -94,7 +94,7 @@ crates/dspet-core/src/main.rs   stdio reader thread + timeout 迴圈
    `lib/ai.js` 每次請求：建立 → `Sessions.SetOwner(id, { hideFromList: true, badge: "Pet" })` → `POST /api/session/{id}/prompt` → `POST /api/experimental/session/{id}/wait` → `GET /api/session/{id}/message?order=asc&limit=100` → `finally` 裡 `DELETE /api/session/{id}`。不要改成累積的長駐 session（上下文會膨脹、殘留垃圾 session）。GET message 必須指定 `order=asc`，`extractReply` 才能正確取「最後一則 user 之後的 assistant 文字」。
 
 8. **素材與目錄是產物，不要手改**
-   `gui/assets/anim/*.mov`、`gui/assets/preview/idle_breathe.webp`、`gui/assets/sound/click.wav`、`gui/data/catalog.json` 由 `scripts/build_assets.py`／dsh-pet／dsh-pet-mov 產生。改動動畫設定要改腳本再重跑，不要只改 catalog 或手動加檔。原始素材是 dsh-pet 與 dsh-pet-mov 的 `whale-maid`（MIT），保持 `THIRD_PARTY_NOTICES.md` 準確。
+   `gui/assets/anim/*.mov`、`gui/assets/anim/*.webp`、`gui/assets/preview/idle_breathe.webp`、`gui/assets/sound/click.wav`、`gui/data/catalog.json` 由 `scripts/build_assets.py`／dsh-pet／dsh-pet-mov 產生。改動動畫設定要改腳本再重跑，不要只改 catalog 或手動加檔。原始素材是 dsh-pet 與 dsh-pet-mov 的 `whale-maid`（MIT），保持 `THIRD_PARTY_NOTICES.md` 準確。
 
 9. **插件資料夾的限制**
    OpenCode 掃描插件資料夾時只保留 `plugin.toml`、JS/TS、JSON、HTML、CSS、WGSL、`icons/**/*.svg`，單檔 ≤2 MiB、總計 ≤16 MiB；但 `Images`／`Audio`／`Process` 會從 plugin 資料夾的 `assets/`、`bin/` 直接讀取非 kept 檔。此 addon 依賴**本地資料夾安裝**（`<data>/plugins/dspet` 或 `--plugin-dir`），且這些二進位／媒體檔不在 OpenCode 插件信任雜湊內。不要試圖把 `bin/` 打包進 npm 風格插件；維持 `scripts/install.sh` 的本機建置／複製流程。
@@ -108,8 +108,8 @@ crates/dspet-core/src/main.rs   stdio reader thread + timeout 迴圈
 12. **思考氣泡的 reasoning 前綴**
     GUI 已訂閱 `session.reasoning.` 前綴，會收到 `session.reasoning.delta`；`onSessionEvent` 以 `assistantMessageID:ordinal` 分組累積、摺疊空白並只留前 100 字（超過加 `…`），透過 `work` 命令的 `reasoning` 欄位送給引擎。`session.text.delta` 仍不訂閱。Reasoning block 結束、工具開始、路由切換、`workSync` 關閉都要清掉 `reasoning` 狀態。Rust 只在 `WorkStatus::Thinking` 使用 `WorkState.reasoning` 當 persistent 氣泡文字；更新 reasoning 只換氣泡（`update_work_bubble`），不可呼叫 `enter_work_loop` 重播工作動畫。
 
-13. **動畫格式：HEVC-alpha MOV，不是 AVIF／WebP**
-    `gui/assets/anim/*.mov` 是 640×360／24 fps 的 HEVC-with-Alpha，透過 macOS `ui.video` 播放；`assets/preview/idle_breathe.webp` 只做對話框插圖與 poster。Rune `ui.image` 的動畫解碼只支援 GIF／WebP／APNG（AVIF 只支援 still、`avis` 序列會被拒絕；JXL 動畫只畫第一幀），所以不要改回「整包動態 WebP」或 AVIF。MOV 只在 macOS 原生支援；Windows／Linux fallback 尚未打包。
+13. **動畫格式：macOS MOV ×2 + 其他平台 WebP ×2；不是 AVIF**
+    `gui/assets/anim/*.mov` 是 640×360／24 fps 的 HEVC-with-Alpha，macOS 透過 `ui.video` + `Video.SetRate(handle, 2)` 以 2×（等效 48 fps）播放；`gui/assets/anim/*.webp` 是同解析度、每 4 幀抽 1 幀（6 fps 取樣）、以 12 fps 時間戳播放（2×、時長減半）、q30 的 animated WebP fallback，非 macOS 透過 `ui.image` 播放。catalog 的 `durationMs`（以及 `moveParams.leadSec`／`tailSec`）都已依 2× 縮半，`fps` 為 48、`webpFps` 為 12。`App.Platform === "macos"` 分流（`env.useVideo()`）；WebP 路徑來自 catalog 的 `webp` 欄位（找不到則把 `.mov` 改成 `.webp`）。`assets/preview/idle_breathe.webp` 只做對話框插圖與 macOS 影片載入 poster。Rune `ui.image` 的動畫解碼只支援 GIF／WebP／APNG（AVIF 只支援 still、`avis` 序列會被拒絕；JXL 動畫只畫第一幀），所以不要改回 AVIF。
 
 14. **繁簡／英文三套 catalog 必須同 key**
     `gui/locales/en.json`、`zht.json`、`zh.json` 的 key 集合必須完全相同。新增 UI 字串要同時補三語；`t()` 找不到 key 會退回英文。宿主語言 id 是 `en`／`zh`／`zht`，引擎送到 `hello.locale` 的則是 BCP47 tag（`zh-Hant`／`zh-Hans`）；`content::Lang::resolve` 兩者都吃。

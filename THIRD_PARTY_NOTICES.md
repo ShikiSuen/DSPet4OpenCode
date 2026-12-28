@@ -2,8 +2,8 @@
 
 ## dsh-pet (whale-maid character assets)
 
-The animation clips under `gui/assets/anim/`, the preview image
-`gui/assets/preview/idle_breathe.webp`, and the click sound
+The animation clips under `gui/assets/anim/` (both `.mov` and `.webp`), the
+preview image `gui/assets/preview/idle_breathe.webp`, and the click sound
 `gui/assets/sound/click.wav` are copied/transcoded from the
 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) `whale-maid` preset and its
 HEVC-alpha mirror [dsh-pet-mov](https://github.com/dsh-tauri-desk/dsh-pet-mov), both
@@ -37,7 +37,10 @@ The `.mov` clips under `gui/assets/anim/` are HEVC-with-Alpha video
 transcoded from dsh-pet's original VP9-alpha WebM:
 most come from `dsh-tauri-desk/dsh-pet-mov` (`mov/`), while newer clips not yet
 present there were converted with dsh-pet's `scripts/encode_hevc_alpha.sh`
-(AVFoundation `hevcWithAlpha`). The single preview image
+(AVFoundation `hevcWithAlpha`). The `.webp` clips under `gui/assets/anim/` are
+animated WebP fallbacks for non-macOS platforms, transcoded from the same
+upstream WebM at 640x360, sampled every 4th frame (6 fps sampling) and stored at
+12 fps playback (2× speed, half duration) and q30 with `ffmpeg`/`libwebp_anim`. The single preview image
 `gui/assets/preview/idle_breathe.webp` was transcoded from the upstream WebM
 with `ffmpeg`; clip names and action categories come from dsh-pet's
 `assets/config.jsonc`.

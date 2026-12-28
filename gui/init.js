@@ -14,6 +14,7 @@ const { createMenu } = require("./lib/menu");
 
 const VERSION = "0.1.0";
 const REASONING_PREFIX_CHARS = 100;
+const VIDEO_PLAYBACK_RATE = 2;
 
 module.exports = plugin.defineWindow((ctx) => {
     const I18n = ctx.GetService("I18n");
@@ -58,6 +59,8 @@ module.exports = plugin.defineWindow((ctx) => {
             return "";
         }
     })();
+    const platformId = safeCall(() => App.Platform, "");
+    const usesMovVideo = platformId === "macos";
 
     let state = null;
     let engineInfo = null;
@@ -151,10 +154,15 @@ module.exports = plugin.defineWindow((ctx) => {
             const imgState = Images.State(id);
             return { id, status: (imgState && imgState.status) || "loading" };
         },
+        useVideo: () => usesMovVideo,
         openVideo: (file) => {
             if (!Video) return null;
             try {
-                return Video.Open(file, { playing: true, muted: true, loop: true });
+                const handle = Video.Open(file, { playing: true, muted: true, loop: true });
+                if (handle != null && typeof Video.SetRate === "function") {
+                    Video.SetRate(handle, VIDEO_PLAYBACK_RATE);
+                }
+                return handle;
             } catch {
                 return null;
             }
@@ -759,7 +767,7 @@ module.exports = plugin.defineWindow((ctx) => {
         Process,
         Console,
         dataDir,
-        platform: safeCall(() => App.Platform, ""),
+        platform: platformId,
         binaryOption: ctx.options && typeof ctx.options.binary === "string" ? ctx.options.binary : undefined,
         buildHello,
         onMessage: handleEngineMessage,

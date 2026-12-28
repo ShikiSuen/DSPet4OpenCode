@@ -6,11 +6,13 @@
   "preview": "assets/preview/idle_breathe.webp",
   "width": 640,
   "height": 360,
-  "fps": 24,
+  "fps": 48,
+  "webpFps": 12,
   "animations": {
     "idle_breathe": {
       "id": "idle_breathe",
       "file": "assets/anim/idle_breathe.mov",
+      "webp": "assets/anim/idle_breathe.webp",
       "source": "待机呼吸休闲",
       "label": "待机呼吸休闲",
       "labelEn": "Idle breathing",
@@ -18,7 +20,7 @@
       "pools": [
         "idle"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 658964
@@ -26,6 +28,7 @@
     "turn_look_around": {
       "id": "turn_look_around",
       "file": "assets/anim/turn_look_around.mov",
+      "webp": "assets/anim/turn_look_around.webp",
       "source": "东张西望",
       "label": "东张西望",
       "labelEn": "Look around",
@@ -33,7 +36,7 @@
       "pools": [
         "turn"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 643677
@@ -41,6 +44,7 @@
     "drag_dangle": {
       "id": "drag_dangle",
       "file": "assets/anim/drag_dangle.mov",
+      "webp": "assets/anim/drag_dangle.webp",
       "source": "被鼠标拖拽悬空反馈",
       "label": "被鼠标拖拽悬空反馈",
       "labelEn": "Dangling while dragged",
@@ -48,7 +52,7 @@
       "pools": [
         "drag"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 704121
@@ -56,6 +60,7 @@
     "impact_dizzy": {
       "id": "impact_dizzy",
       "file": "assets/anim/impact_dizzy.mov",
+      "webp": "assets/anim/impact_dizzy.webp",
       "source": "碰撞回应-眩晕扶额",
       "label": "碰撞回应-眩晕扶额",
       "labelEn": "Dizzy bump",
@@ -63,7 +68,7 @@
       "pools": [
         "impacts"
       ],
-      "durationMs": 9042,
+      "durationMs": 4521,
       "width": 640,
       "height": 360,
       "bytes": 1088949
@@ -71,6 +76,7 @@
     "click_happy": {
       "id": "click_happy",
       "file": "assets/anim/click_happy.mov",
+      "webp": "assets/anim/click_happy.webp",
       "source": "点击回应-开心跃动",
       "label": "点击回应-开心跃动",
       "labelEn": "Happy hop",
@@ -78,7 +84,7 @@
       "pools": [
         "clicks"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 788105
@@ -86,6 +92,7 @@
     "click_shy": {
       "id": "click_shy",
       "file": "assets/anim/click_shy.mov",
+      "webp": "assets/anim/click_shy.webp",
       "source": "点击回应-害羞惊讶",
       "label": "点击回应-害羞惊讶",
       "labelEn": "Shy surprise",
@@ -93,7 +100,7 @@
       "pools": [
         "clicks"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 790946
@@ -101,6 +108,7 @@
     "click_pout": {
       "id": "click_pout",
       "file": "assets/anim/click_pout.mov",
+      "webp": "assets/anim/click_pout.webp",
       "source": "点击回应-傲娇生气",
       "label": "点击回应-傲娇生气",
       "labelEn": "Tsundere pout",
@@ -108,7 +116,7 @@
       "pools": [
         "clicks"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 577606
@@ -116,6 +124,7 @@
     "click_tickle": {
       "id": "click_tickle",
       "file": "assets/anim/click_tickle.mov",
+      "webp": "assets/anim/click_tickle.webp",
       "source": "点击回应-挠痒咯咯笑",
       "label": "点击回应-挠痒咯咯笑",
       "labelEn": "Tickle giggle",
@@ -123,7 +132,7 @@
       "pools": [
         "clicks"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 646030
@@ -131,6 +140,7 @@
     "click_wave": {
       "id": "click_wave",
       "file": "assets/anim/click_wave.mov",
+      "webp": "assets/anim/click_wave.webp",
       "source": "点击回应-元气挥手",
       "label": "点击回应-元气挥手",
       "labelEn": "Energetic wave",
@@ -138,7 +148,7 @@
       "pools": [
         "clicks"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 670054
@@ -146,6 +156,7 @@
     "move_crab_walk": {
       "id": "move_crab_walk",
       "file": "assets/anim/move_crab_walk.mov",
+      "webp": "assets/anim/move_crab_walk.webp",
       "source": "螃蟹走路",
       "label": "螃蟹走路",
       "labelEn": "Crab walk",
@@ -153,7 +164,7 @@
       "pools": [
         "moves"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 842427
@@ -161,6 +172,7 @@
     "move_float_march": {
       "id": "move_float_march",
       "file": "assets/anim/move_float_march.mov",
+      "webp": "assets/anim/move_float_march.webp",
       "source": "原地漂浮踏步",
       "label": "原地漂浮踏步",
       "labelEn": "Floating march",
@@ -168,7 +180,7 @@
       "pools": [
         "moves"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 872733
@@ -176,6 +188,7 @@
     "move_run_loop": {
       "id": "move_run_loop",
       "file": "assets/anim/move_run_loop.mov",
+      "webp": "assets/anim/move_run_loop.webp",
       "source": "原地左转奔跑",
       "label": "原地左转奔跑",
       "labelEn": "Running",
@@ -183,7 +196,7 @@
       "pools": [
         "moves"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 842296
@@ -191,6 +204,7 @@
     "whisper_wipe": {
       "id": "whisper_wipe",
       "file": "assets/anim/whisper_wipe.mov",
+      "webp": "assets/anim/whisper_wipe.webp",
       "source": "碎碎念-擦桌碎碎念",
       "label": "碎碎念-擦桌碎碎念",
       "labelEn": "Wiping while muttering",
@@ -198,7 +212,7 @@
       "pools": [
         "whisper"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 581532
@@ -206,6 +220,7 @@
     "whisper_spaced_out": {
       "id": "whisper_spaced_out",
       "file": "assets/anim/whisper_spaced_out.mov",
+      "webp": "assets/anim/whisper_spaced_out.webp",
       "source": "碎碎念-发呆碎碎念",
       "label": "碎碎念-发呆碎碎念",
       "labelEn": "Spaced out muttering",
@@ -213,7 +228,7 @@
       "pools": [
         "whisper"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 537616
@@ -221,6 +236,7 @@
     "whisper_screen": {
       "id": "whisper_screen",
       "file": "assets/anim/whisper_screen.mov",
+      "webp": "assets/anim/whisper_screen.webp",
       "source": "碎碎念-对屏碎碎念",
       "label": "碎碎念-对屏碎碎念",
       "labelEn": "Muttering at the screen",
@@ -228,7 +244,7 @@
       "pools": [
         "whisper"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 575165
@@ -236,6 +252,7 @@
     "work_thinking": {
       "id": "work_thinking",
       "file": "assets/anim/work_thinking.mov",
+      "webp": "assets/anim/work_thinking.webp",
       "source": "工作状态-思考冒泡",
       "label": "工作状态-思考冒泡",
       "labelEn": "Thinking bubbles",
@@ -243,7 +260,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 659282
@@ -251,6 +268,7 @@
     "work_working": {
       "id": "work_working",
       "file": "assets/anim/work_working.mov",
+      "webp": "assets/anim/work_working.webp",
       "source": "工作状态-忙碌点按",
       "label": "工作状态-忙碌点按",
       "labelEn": "Busy tapping",
@@ -258,7 +276,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 736653
@@ -266,6 +284,7 @@
     "work_organizing": {
       "id": "work_organizing",
       "file": "assets/anim/work_organizing.mov",
+      "webp": "assets/anim/work_organizing.webp",
       "source": "工作状态-清点归档",
       "label": "工作状态-清点归档",
       "labelEn": "Sorting and filing",
@@ -273,7 +292,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 575799
@@ -281,6 +300,7 @@
     "work_waiting": {
       "id": "work_waiting",
       "file": "assets/anim/work_waiting.mov",
+      "webp": "assets/anim/work_waiting.webp",
       "source": "工作状态-原地踱步张望",
       "label": "工作状态-原地踱步张望",
       "labelEn": "Pacing and waiting",
@@ -288,7 +308,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 724135
@@ -296,6 +316,7 @@
     "work_success": {
       "id": "work_success",
       "file": "assets/anim/work_success.mov",
+      "webp": "assets/anim/work_success.webp",
       "source": "工作状态-雀跃庆祝",
       "label": "工作状态-雀跃庆祝",
       "labelEn": "Celebrating",
@@ -303,7 +324,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 752297
@@ -311,6 +332,7 @@
     "work_error": {
       "id": "work_error",
       "file": "assets/anim/work_error.mov",
+      "webp": "assets/anim/work_error.webp",
       "source": "工作状态-垂头叹气冒汗",
       "label": "工作状态-垂头叹气冒汗",
       "labelEn": "Sighing in defeat",
@@ -318,7 +340,7 @@
       "pools": [
         "workStatus"
       ],
-      "durationMs": 4917,
+      "durationMs": 2458,
       "width": 640,
       "height": 360,
       "bytes": 294187
@@ -326,6 +348,7 @@
     "balance_full": {
       "id": "balance_full",
       "file": "assets/anim/balance_full.mov",
+      "webp": "assets/anim/balance_full.webp",
       "source": "余额-钱袋满溢",
       "label": "余额-钱袋满溢",
       "labelEn": "Purse overflowing",
@@ -333,7 +356,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 908103
@@ -341,6 +364,7 @@
     "balance_rich": {
       "id": "balance_rich",
       "file": "assets/anim/balance_rich.mov",
+      "webp": "assets/anim/balance_rich.webp",
       "source": "余额-金袋叮当",
       "label": "余额-金袋叮当",
       "labelEn": "Golden purse jingling",
@@ -348,7 +372,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 785850
@@ -356,6 +380,7 @@
     "balance_normal": {
       "id": "balance_normal",
       "file": "assets/anim/balance_normal.mov",
+      "webp": "assets/anim/balance_normal.webp",
       "source": "余额-钱袋如常",
       "label": "余额-钱袋如常",
       "labelEn": "Purse as usual",
@@ -363,7 +388,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 622683
@@ -371,6 +396,7 @@
     "balance_low": {
       "id": "balance_low",
       "file": "assets/anim/balance_low.mov",
+      "webp": "assets/anim/balance_low.webp",
       "source": "余额-数金皱眉",
       "label": "余额-数金皱眉",
       "labelEn": "Counting coins, worried",
@@ -378,7 +404,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 540067
@@ -386,6 +412,7 @@
     "balance_empty": {
       "id": "balance_empty",
       "file": "assets/anim/balance_empty.mov",
+      "webp": "assets/anim/balance_empty.webp",
       "source": "余额-袋空如洗",
       "label": "余额-袋空如洗",
       "labelEn": "Empty purse",
@@ -393,7 +420,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 615729
@@ -401,6 +428,7 @@
     "balance_zero": {
       "id": "balance_zero",
       "file": "assets/anim/balance_zero.mov",
+      "webp": "assets/anim/balance_zero.webp",
       "source": "余额-分文不剩",
       "label": "余额-分文不剩",
       "labelEn": "Not a penny left",
@@ -408,7 +436,7 @@
       "pools": [
         "balance"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 731615
@@ -416,6 +444,7 @@
     "sleep_start": {
       "id": "sleep_start",
       "file": "assets/anim/sleep_start.mov",
+      "webp": "assets/anim/sleep_start.webp",
       "source": "睡觉-开始",
       "label": "睡觉-开始",
       "labelEn": "Falling asleep",
@@ -423,7 +452,7 @@
       "pools": [
         "sleepStart"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 527280
@@ -431,6 +460,7 @@
     "sleep_loop": {
       "id": "sleep_loop",
       "file": "assets/anim/sleep_loop.mov",
+      "webp": "assets/anim/sleep_loop.webp",
       "source": "睡觉-循环",
       "label": "睡觉-循环",
       "labelEn": "Sleeping",
@@ -438,7 +468,7 @@
       "pools": [
         "sleepLoop"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 409256
@@ -446,6 +476,7 @@
     "sleep_wake": {
       "id": "sleep_wake",
       "file": "assets/anim/sleep_wake.mov",
+      "webp": "assets/anim/sleep_wake.webp",
       "source": "睡觉-起来",
       "label": "睡觉-起来",
       "labelEn": "Waking up",
@@ -453,7 +484,7 @@
       "pools": [
         "sleepWake"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 595480
@@ -461,12 +492,13 @@
     "fidget_hum": {
       "id": "fidget_hum",
       "file": "assets/anim/fidget_hum.mov",
+      "webp": "assets/anim/fidget_hum.webp",
       "source": "悠闲哼歌",
       "label": "悠闲哼歌",
       "labelEn": "Humming happily",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 873657
@@ -474,12 +506,13 @@
     "fidget_stretch": {
       "id": "fidget_stretch",
       "file": "assets/anim/fidget_stretch.mov",
+      "webp": "assets/anim/fidget_stretch.webp",
       "source": "超大伸懒腰",
       "label": "超大伸懒腰",
       "labelEn": "Big stretch",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 610739
@@ -487,12 +520,13 @@
     "fidget_tap_desk": {
       "id": "fidget_tap_desk",
       "file": "assets/anim/fidget_tap_desk.mov",
+      "webp": "assets/anim/fidget_tap_desk.webp",
       "source": "原地敲击桌面互动",
       "label": "原地敲击桌面互动",
       "labelEn": "Tapping the desk",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 598150
@@ -500,12 +534,13 @@
     "fidget_squat": {
       "id": "fidget_squat",
       "file": "assets/anim/fidget_squat.mov",
+      "webp": "assets/anim/fidget_squat.webp",
       "source": "原地重力下蹲压缩",
       "label": "原地重力下蹲压缩",
       "labelEn": "Squatting under gravity",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 367494
@@ -513,12 +548,13 @@
     "fidget_yawn": {
       "id": "fidget_yawn",
       "file": "assets/anim/fidget_yawn.mov",
+      "webp": "assets/anim/fidget_yawn.webp",
       "source": "哈欠连天",
       "label": "哈欠连天",
       "labelEn": "Yawning",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 663763
@@ -526,12 +562,13 @@
     "fidget_doze": {
       "id": "fidget_doze",
       "file": "assets/anim/fidget_doze.mov",
+      "webp": "assets/anim/fidget_doze.webp",
       "source": "原地小憩沉眠",
       "label": "原地小憩沉眠",
       "labelEn": "Catnap",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 649383
@@ -539,12 +576,13 @@
     "fidget_curtsy": {
       "id": "fidget_curtsy",
       "file": "assets/anim/fidget_curtsy.mov",
+      "webp": "assets/anim/fidget_curtsy.webp",
       "source": "女仆屈膝礼仪",
       "label": "女仆屈膝礼仪",
       "labelEn": "Maid curtsy",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 558561
@@ -552,12 +590,13 @@
     "fidget_startle": {
       "id": "fidget_startle",
       "file": "assets/anim/fidget_startle.mov",
+      "webp": "assets/anim/fidget_startle.webp",
       "source": "被吓一跳",
       "label": "被吓一跳",
       "labelEn": "Startled",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 478825
@@ -565,12 +604,13 @@
     "fidget_spin": {
       "id": "fidget_spin",
       "file": "assets/anim/fidget_spin.mov",
+      "webp": "assets/anim/fidget_spin.webp",
       "source": "小幅度原地360度旋转展示",
       "label": "小幅度原地360度旋转展示",
       "labelEn": "Little spin",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 826360
@@ -578,12 +618,13 @@
     "fidget_caught_snacking": {
       "id": "fidget_caught_snacking",
       "file": "assets/anim/fidget_caught_snacking.mov",
+      "webp": "assets/anim/fidget_caught_snacking.webp",
       "source": "偷吃零食被抓住",
       "label": "偷吃零食被抓住",
       "labelEn": "Caught snacking",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 672287
@@ -591,12 +632,13 @@
     "fidget_tail_slap": {
       "id": "fidget_tail_slap",
       "file": "assets/anim/fidget_tail_slap.mov",
+      "webp": "assets/anim/fidget_tail_slap.webp",
       "source": "用鲸鱼尾巴拍打地面",
       "label": "用鲸鱼尾巴拍打地面",
       "labelEn": "Tail slap",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 587718
@@ -604,12 +646,13 @@
     "fidget_doze_wake": {
       "id": "fidget_doze_wake",
       "file": "assets/anim/fidget_doze_wake.mov",
+      "webp": "assets/anim/fidget_doze_wake.webp",
       "source": "打瞌睡被惊醒",
       "label": "打瞌睡被惊醒",
       "labelEn": "Jolted awake",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 686475
@@ -617,12 +660,13 @@
     "fidget_mirror": {
       "id": "fidget_mirror",
       "file": "assets/anim/fidget_mirror.mov",
+      "webp": "assets/anim/fidget_mirror.webp",
       "source": "照镜子",
       "label": "照镜子",
       "labelEn": "Looking in the mirror",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 753218
@@ -630,12 +674,13 @@
     "fidget_try_dresses": {
       "id": "fidget_try_dresses",
       "file": "assets/anim/fidget_try_dresses.mov",
+      "webp": "assets/anim/fidget_try_dresses.webp",
       "source": "整体换装试色",
       "label": "整体换装试色",
       "labelEn": "Trying on outfits",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 719378
@@ -643,12 +688,13 @@
     "fidget_jot": {
       "id": "fidget_jot",
       "file": "assets/anim/fidget_jot.mov",
+      "webp": "assets/anim/fidget_jot.webp",
       "source": "轻快记录",
       "label": "轻快记录",
       "labelEn": "Jotting notes",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 676396
@@ -656,12 +702,13 @@
     "fidget_code": {
       "id": "fidget_code",
       "file": "assets/anim/fidget_code.mov",
+      "webp": "assets/anim/fidget_code.webp",
       "source": "写代码",
       "label": "写代码",
       "labelEn": "Writing code",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 604567
@@ -669,12 +716,13 @@
     "fidget_fan": {
       "id": "fidget_fan",
       "file": "assets/anim/fidget_fan.mov",
+      "webp": "assets/anim/fidget_fan.webp",
       "source": "摇扇纳凉",
       "label": "摇扇纳凉",
       "labelEn": "Cooling off with a fan",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 779936
@@ -682,12 +730,13 @@
     "fidget_brush_teeth": {
       "id": "fidget_brush_teeth",
       "file": "assets/anim/fidget_brush_teeth.mov",
+      "webp": "assets/anim/fidget_brush_teeth.webp",
       "source": "晨间刷牙",
       "label": "晨间刷牙",
       "labelEn": "Morning toothbrushing",
       "category": "fidget",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 658888
@@ -695,12 +744,13 @@
     "play_rubiks": {
       "id": "play_rubiks",
       "file": "assets/anim/play_rubiks.mov",
+      "webp": "assets/anim/play_rubiks.webp",
       "source": "原地专心玩魔方",
       "label": "原地专心玩魔方",
       "labelEn": "Solving a Rubik's cube",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 681088
@@ -708,12 +758,13 @@
     "play_toy_car": {
       "id": "play_toy_car",
       "file": "assets/anim/play_toy_car.mov",
+      "webp": "assets/anim/play_toy_car.webp",
       "source": "原地蹲下玩玩具汽车",
       "label": "原地蹲下玩玩具汽车",
       "labelEn": "Playing with a toy car",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 710322
@@ -721,12 +772,13 @@
     "play_bubbles": {
       "id": "play_bubbles",
       "file": "assets/anim/play_bubbles.mov",
+      "webp": "assets/anim/play_bubbles.webp",
       "source": "鲸鱼吐泡泡特效",
       "label": "鲸鱼吐泡泡特效",
       "labelEn": "Blowing bubbles",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 705714
@@ -734,12 +786,13 @@
     "play_jump_smash": {
       "id": "play_jump_smash",
       "file": "assets/anim/play_jump_smash.mov",
+      "webp": "assets/anim/play_jump_smash.webp",
       "source": "原地跳跃抓碎头顶物品",
       "label": "原地跳跃抓碎头顶物品",
       "labelEn": "Jump and smash",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 892395
@@ -747,12 +800,13 @@
     "play_gamer_rage": {
       "id": "play_gamer_rage",
       "file": "assets/anim/play_gamer_rage.mov",
+      "webp": "assets/anim/play_gamer_rage.webp",
       "source": "玩游戏气急败坏",
       "label": "玩游戏气急败坏",
       "labelEn": "Gamer rage",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 837867
@@ -760,12 +814,13 @@
     "play_water_gun": {
       "id": "play_water_gun",
       "file": "assets/anim/play_water_gun.mov",
+      "webp": "assets/anim/play_water_gun.webp",
       "source": "玩水枪",
       "label": "玩水枪",
       "labelEn": "Water gun",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 785941
@@ -773,12 +828,13 @@
     "play_violin": {
       "id": "play_violin",
       "file": "assets/anim/play_violin.mov",
+      "webp": "assets/anim/play_violin.webp",
       "source": "小提琴演奏",
       "label": "小提琴演奏",
       "labelEn": "Playing violin",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 869052
@@ -786,12 +842,13 @@
     "play_blue_whale": {
       "id": "play_blue_whale",
       "file": "assets/anim/play_blue_whale.mov",
+      "webp": "assets/anim/play_blue_whale.webp",
       "source": "蓝鲸现世",
       "label": "蓝鲸现世",
       "labelEn": "Blue whale appears",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 728808
@@ -799,12 +856,13 @@
     "play_maid_dance": {
       "id": "play_maid_dance",
       "file": "assets/anim/play_maid_dance.mov",
+      "webp": "assets/anim/play_maid_dance.webp",
       "source": "优雅女仆舞",
       "label": "优雅女仆舞",
       "labelEn": "Elegant maid dance",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 829895
@@ -812,12 +870,13 @@
     "play_sway_dance": {
       "id": "play_sway_dance",
       "file": "assets/anim/play_sway_dance.mov",
+      "webp": "assets/anim/play_sway_dance.webp",
       "source": "轻快摇摆舞",
       "label": "轻快摇摆舞",
       "labelEn": "Breezy sway dance",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 795193
@@ -825,12 +884,13 @@
     "play_otaku_dance": {
       "id": "play_otaku_dance",
       "file": "assets/anim/play_otaku_dance.mov",
+      "webp": "assets/anim/play_otaku_dance.webp",
       "source": "可爱宅舞",
       "label": "可爱宅舞",
       "labelEn": "Cute otaku dance",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 841867
@@ -838,12 +898,13 @@
     "play_balloon": {
       "id": "play_balloon",
       "file": "assets/anim/play_balloon.mov",
+      "webp": "assets/anim/play_balloon.webp",
       "source": "吹气球",
       "label": "吹气球",
       "labelEn": "Blowing up a balloon",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1192058
@@ -851,12 +912,13 @@
     "play_animals": {
       "id": "play_animals",
       "file": "assets/anim/play_animals.mov",
+      "webp": "assets/anim/play_animals.webp",
       "source": "动物环绕",
       "label": "动物环绕",
       "labelEn": "Animals gathering round",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1529598
@@ -864,12 +926,13 @@
     "play_kite": {
       "id": "play_kite",
       "file": "assets/anim/play_kite.mov",
+      "webp": "assets/anim/play_kite.webp",
       "source": "放风筝",
       "label": "放风筝",
       "labelEn": "Flying a kite",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1143010
@@ -877,12 +940,13 @@
     "play_gift": {
       "id": "play_gift",
       "file": "assets/anim/play_gift.mov",
+      "webp": "assets/anim/play_gift.webp",
       "source": "拆礼物",
       "label": "拆礼物",
       "labelEn": "Opening a gift",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 794893
@@ -890,12 +954,13 @@
     "play_doves": {
       "id": "play_doves",
       "file": "assets/anim/play_doves.mov",
+      "webp": "assets/anim/play_doves.webp",
       "source": "变鸽子",
       "label": "变鸽子",
       "labelEn": "Turning into doves",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 752527
@@ -903,12 +968,13 @@
     "play_cards": {
       "id": "play_cards",
       "file": "assets/anim/play_cards.mov",
+      "webp": "assets/anim/play_cards.webp",
       "source": "扑克魔术",
       "label": "扑克魔术",
       "labelEn": "Card magic",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 694395
@@ -916,12 +982,13 @@
     "play_top": {
       "id": "play_top",
       "file": "assets/anim/play_top.mov",
+      "webp": "assets/anim/play_top.webp",
       "source": "抽陀螺",
       "label": "抽陀螺",
       "labelEn": "Spinning a top",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 769914
@@ -929,12 +996,13 @@
     "play_flute": {
       "id": "play_flute",
       "file": "assets/anim/play_flute.mov",
+      "webp": "assets/anim/play_flute.webp",
       "source": "吹笛子",
       "label": "吹笛子",
       "labelEn": "Playing the flute",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1154985
@@ -942,12 +1010,13 @@
     "play_butterflies": {
       "id": "play_butterflies",
       "file": "assets/anim/play_butterflies.mov",
+      "webp": "assets/anim/play_butterflies.webp",
       "source": "蝴蝶蜜蜂环绕头顶开花",
       "label": "蝴蝶蜜蜂环绕头顶开花",
       "labelEn": "Butterflies and blossoms",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1298268
@@ -955,12 +1024,13 @@
     "play_cat": {
       "id": "play_cat",
       "file": "assets/anim/play_cat.mov",
+      "webp": "assets/anim/play_cat.webp",
       "source": "撸猫",
       "label": "撸猫",
       "labelEn": "Petting a cat",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 581837
@@ -968,12 +1038,13 @@
     "play_flowers": {
       "id": "play_flowers",
       "file": "assets/anim/play_flowers.mov",
+      "webp": "assets/anim/play_flowers.webp",
       "source": "凭空生花",
       "label": "凭空生花",
       "labelEn": "Flowers from thin air",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 903172
@@ -981,12 +1052,13 @@
     "play_hobby_horse": {
       "id": "play_hobby_horse",
       "file": "assets/anim/play_hobby_horse.mov",
+      "webp": "assets/anim/play_hobby_horse.webp",
       "source": "骑木马",
       "label": "骑木马",
       "labelEn": "Riding a hobby horse",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1111601
@@ -994,12 +1066,13 @@
     "play_juggle": {
       "id": "play_juggle",
       "file": "assets/anim/play_juggle.mov",
+      "webp": "assets/anim/play_juggle.webp",
       "source": "三球抛接",
       "label": "三球抛接",
       "labelEn": "Juggling three balls",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 816153
@@ -1007,12 +1080,13 @@
     "play_shuttlecock": {
       "id": "play_shuttlecock",
       "file": "assets/anim/play_shuttlecock.mov",
+      "webp": "assets/anim/play_shuttlecock.webp",
       "source": "踢毽子",
       "label": "踢毽子",
       "labelEn": "Kicking a shuttlecock",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 801533
@@ -1020,12 +1094,13 @@
     "play_gomoku": {
       "id": "play_gomoku",
       "file": "assets/anim/play_gomoku.mov",
+      "webp": "assets/anim/play_gomoku.webp",
       "source": "下五子棋",
       "label": "下五子棋",
       "labelEn": "Playing gomoku",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 765467
@@ -1033,12 +1108,13 @@
     "play_swing": {
       "id": "play_swing",
       "file": "assets/anim/play_swing.mov",
+      "webp": "assets/anim/play_swing.webp",
       "source": "荡秋千",
       "label": "荡秋千",
       "labelEn": "On a swing",
       "category": "play",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 955821
@@ -1046,12 +1122,13 @@
     "food_rice_plain": {
       "id": "food_rice_plain",
       "file": "assets/anim/food_rice_plain.mov",
+      "webp": "assets/anim/food_rice_plain.webp",
       "source": "吃白饭",
       "label": "吃白饭",
       "labelEn": "Eating plain rice",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 692993
@@ -1059,12 +1136,13 @@
     "food_snack": {
       "id": "food_snack",
       "file": "assets/anim/food_snack.mov",
+      "webp": "assets/anim/food_snack.webp",
       "source": "大口吃零食",
       "label": "大口吃零食",
       "labelEn": "Munching snacks",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1253105
@@ -1072,12 +1150,13 @@
     "food_token": {
       "id": "food_token",
       "file": "assets/anim/food_token.mov",
+      "webp": "assets/anim/food_token.webp",
       "source": "吃Token",
       "label": "吃Token",
       "labelEn": "Eating tokens",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 891846
@@ -1085,12 +1164,13 @@
     "food_breakfast": {
       "id": "food_breakfast",
       "file": "assets/anim/food_breakfast.mov",
+      "webp": "assets/anim/food_breakfast.webp",
       "source": "吃早餐",
       "label": "吃早餐",
       "labelEn": "Breakfast",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 683198
@@ -1098,12 +1178,13 @@
     "food_lunch": {
       "id": "food_lunch",
       "file": "assets/anim/food_lunch.mov",
+      "webp": "assets/anim/food_lunch.webp",
       "source": "吃午餐",
       "label": "吃午餐",
       "labelEn": "Lunch",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 772127
@@ -1111,12 +1192,13 @@
     "food_dinner": {
       "id": "food_dinner",
       "file": "assets/anim/food_dinner.mov",
+      "webp": "assets/anim/food_dinner.webp",
       "source": "吃晚餐",
       "label": "吃晚餐",
       "labelEn": "Dinner",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1187110
@@ -1124,12 +1206,13 @@
     "food_icecream": {
       "id": "food_icecream",
       "file": "assets/anim/food_icecream.mov",
+      "webp": "assets/anim/food_icecream.webp",
       "source": "吃冰淇淋融化",
       "label": "吃冰淇淋融化",
       "labelEn": "Melting ice cream",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 761030
@@ -1137,12 +1220,13 @@
     "food_crab": {
       "id": "food_crab",
       "file": "assets/anim/food_crab.mov",
+      "webp": "assets/anim/food_crab.webp",
       "source": "吃大闸蟹",
       "label": "吃大闸蟹",
       "labelEn": "Eating crab",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 817441
@@ -1150,12 +1234,13 @@
     "food_tanghulu": {
       "id": "food_tanghulu",
       "file": "assets/anim/food_tanghulu.mov",
+      "webp": "assets/anim/food_tanghulu.webp",
       "source": "吃糖葫芦",
       "label": "吃糖葫芦",
       "labelEn": "Eating tanghulu",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 703816
@@ -1163,12 +1248,13 @@
     "food_noodles": {
       "id": "food_noodles",
       "file": "assets/anim/food_noodles.mov",
+      "webp": "assets/anim/food_noodles.webp",
       "source": "吃长寿面",
       "label": "吃长寿面",
       "labelEn": "Longevity noodles",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 742534
@@ -1176,12 +1262,13 @@
     "food_watermelon": {
       "id": "food_watermelon",
       "file": "assets/anim/food_watermelon.mov",
+      "webp": "assets/anim/food_watermelon.webp",
       "source": "吃西瓜",
       "label": "吃西瓜",
       "labelEn": "Watermelon",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 739350
@@ -1189,12 +1276,13 @@
     "food_hotpot": {
       "id": "food_hotpot",
       "file": "assets/anim/food_hotpot.mov",
+      "webp": "assets/anim/food_hotpot.webp",
       "source": "涮火锅",
       "label": "涮火锅",
       "labelEn": "Hot pot",
       "category": "food",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 712912
@@ -1202,12 +1290,13 @@
     "season_leaves": {
       "id": "season_leaves",
       "file": "assets/anim/season_leaves.mov",
+      "webp": "assets/anim/season_leaves.webp",
       "source": "被落叶淹没",
       "label": "被落叶淹没",
       "labelEn": "Buried in autumn leaves",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1159039
@@ -1215,12 +1304,13 @@
     "season_midautumn": {
       "id": "season_midautumn",
       "file": "assets/anim/season_midautumn.mov",
+      "webp": "assets/anim/season_midautumn.webp",
       "source": "中秋赏月吃月饼",
       "label": "中秋赏月吃月饼",
       "labelEn": "Mid-Autumn mooncakes",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 808058
@@ -1228,12 +1318,13 @@
     "season_snowman": {
       "id": "season_snowman",
       "file": "assets/anim/season_snowman.mov",
+      "webp": "assets/anim/season_snowman.webp",
       "source": "堆雪人",
       "label": "堆雪人",
       "labelEn": "Building a snowman",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 756976
@@ -1241,12 +1332,13 @@
     "season_fireworks": {
       "id": "season_fireworks",
       "file": "assets/anim/season_fireworks.mov",
+      "webp": "assets/anim/season_fireworks.webp",
       "source": "放烟花",
       "label": "放烟花",
       "labelEn": "Setting off fireworks",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 2122177
@@ -1254,12 +1346,13 @@
     "season_zongzi": {
       "id": "season_zongzi",
       "file": "assets/anim/season_zongzi.mov",
+      "webp": "assets/anim/season_zongzi.webp",
       "source": "吃粽子",
       "label": "吃粽子",
       "labelEn": "Eating zongzi",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 677407
@@ -1267,12 +1360,13 @@
     "season_niangao": {
       "id": "season_niangao",
       "file": "assets/anim/season_niangao.mov",
+      "webp": "assets/anim/season_niangao.webp",
       "source": "吃年糕",
       "label": "吃年糕",
       "labelEn": "Eating rice cakes",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 667988
@@ -1280,12 +1374,13 @@
     "season_qingtuan": {
       "id": "season_qingtuan",
       "file": "assets/anim/season_qingtuan.mov",
+      "webp": "assets/anim/season_qingtuan.webp",
       "source": "吃青团",
       "label": "吃青团",
       "labelEn": "Eating qingtuan",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 598300
@@ -1293,12 +1388,13 @@
     "season_labacongee": {
       "id": "season_labacongee",
       "file": "assets/anim/season_labacongee.mov",
+      "webp": "assets/anim/season_labacongee.webp",
       "source": "吃腊八粥",
       "label": "吃腊八粥",
       "labelEn": "Laba porridge",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 700515
@@ -1306,12 +1402,13 @@
     "season_chongyangcake": {
       "id": "season_chongyangcake",
       "file": "assets/anim/season_chongyangcake.mov",
+      "webp": "assets/anim/season_chongyangcake.webp",
       "source": "吃重阳糕",
       "label": "吃重阳糕",
       "labelEn": "Chongyang cake",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 716867
@@ -1319,12 +1416,13 @@
     "season_redpacket": {
       "id": "season_redpacket",
       "file": "assets/anim/season_redpacket.mov",
+      "webp": "assets/anim/season_redpacket.webp",
       "source": "收红包",
       "label": "收红包",
       "labelEn": "Receiving a red packet",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 695934
@@ -1332,12 +1430,13 @@
     "season_fu": {
       "id": "season_fu",
       "file": "assets/anim/season_fu.mov",
+      "webp": "assets/anim/season_fu.webp",
       "source": "写福字",
       "label": "写福字",
       "labelEn": "Writing a blessing",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 740683
@@ -1345,12 +1444,13 @@
     "season_qixi_needle": {
       "id": "season_qixi_needle",
       "file": "assets/anim/season_qixi_needle.mov",
+      "webp": "assets/anim/season_qixi_needle.webp",
       "source": "穿针乞巧",
       "label": "穿针乞巧",
       "labelEn": "Qixi needle threading",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 758917
@@ -1358,12 +1458,13 @@
     "season_lion_dance": {
       "id": "season_lion_dance",
       "file": "assets/anim/season_lion_dance.mov",
+      "webp": "assets/anim/season_lion_dance.webp",
       "source": "舞狮头",
       "label": "舞狮头",
       "labelEn": "Lion dance",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 934327
@@ -1371,12 +1472,13 @@
     "season_halloween": {
       "id": "season_halloween",
       "file": "assets/anim/season_halloween.mov",
+      "webp": "assets/anim/season_halloween.webp",
       "source": "讨糖南瓜灯",
       "label": "讨糖南瓜灯",
       "labelEn": "Trick-or-treat pumpkin",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 723925
@@ -1384,12 +1486,13 @@
     "season_chrysanthemum": {
       "id": "season_chrysanthemum",
       "file": "assets/anim/season_chrysanthemum.mov",
+      "webp": "assets/anim/season_chrysanthemum.webp",
       "source": "插茱萸赏菊",
       "label": "插茱萸赏菊",
       "labelEn": "Chrysanthemums and dogwood",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 715914
@@ -1397,12 +1500,13 @@
     "season_river_lantern": {
       "id": "season_river_lantern",
       "file": "assets/anim/season_river_lantern.mov",
+      "webp": "assets/anim/season_river_lantern.webp",
       "source": "放河灯",
       "label": "放河灯",
       "labelEn": "River lantern",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 579972
@@ -1410,12 +1514,13 @@
     "season_ghost": {
       "id": "season_ghost",
       "file": "assets/anim/season_ghost.mov",
+      "webp": "assets/anim/season_ghost.webp",
       "source": "萌化小幽灵",
       "label": "萌化小幽灵",
       "labelEn": "Cute little ghost",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 637073
@@ -1423,12 +1528,13 @@
     "season_christmas": {
       "id": "season_christmas",
       "file": "assets/anim/season_christmas.mov",
+      "webp": "assets/anim/season_christmas.webp",
       "source": "装点圣诞树",
       "label": "装点圣诞树",
       "labelEn": "Decorating a Christmas tree",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1333428
@@ -1436,12 +1542,13 @@
     "season_sky_lantern": {
       "id": "season_sky_lantern",
       "file": "assets/anim/season_sky_lantern.mov",
+      "webp": "assets/anim/season_sky_lantern.webp",
       "source": "放孔明灯",
       "label": "放孔明灯",
       "labelEn": "Sky lantern",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 901151
@@ -1449,12 +1556,13 @@
     "season_tangyuan": {
       "id": "season_tangyuan",
       "file": "assets/anim/season_tangyuan.mov",
+      "webp": "assets/anim/season_tangyuan.webp",
       "source": "吃汤圆",
       "label": "吃汤圆",
       "labelEn": "Eating tangyuan",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 656947
@@ -1462,12 +1570,13 @@
     "season_dumpling": {
       "id": "season_dumpling",
       "file": "assets/anim/season_dumpling.mov",
+      "webp": "assets/anim/season_dumpling.webp",
       "source": "吃饺子",
       "label": "吃饺子",
       "labelEn": "Eating dumplings",
       "category": "seasonal",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 832378
@@ -1475,12 +1584,13 @@
     "text_what_to_eat": {
       "id": "text_what_to_eat",
       "file": "assets/anim/text_what_to_eat.mov",
+      "webp": "assets/anim/text_what_to_eat.webp",
       "source": "是啊，吃什么",
       "label": "是啊，吃什么",
       "labelEn": "So... what shall we eat?",
       "category": "text",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1051048
@@ -1488,12 +1598,13 @@
     "text_deep_thought": {
       "id": "text_deep_thought",
       "file": "assets/anim/text_deep_thought.mov",
+      "webp": "assets/anim/text_deep_thought.webp",
       "source": "深度思考碎碎念",
       "label": "深度思考碎碎念",
       "labelEn": "Deep thoughts",
       "category": "text",
       "pools": [],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 768685
@@ -1501,6 +1612,7 @@
     "extra_happy_run": {
       "id": "extra_happy_run",
       "file": "assets/anim/extra_happy_run.mov",
+      "webp": "assets/anim/extra_happy_run.webp",
       "source": "开心小跑",
       "label": "开心小跑",
       "labelEn": "Happy trot",
@@ -1508,7 +1620,7 @@
       "pools": [
         "baifan"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1415665
@@ -1516,6 +1628,7 @@
     "extra_impatient_run": {
       "id": "extra_impatient_run",
       "file": "assets/anim/extra_impatient_run.mov",
+      "webp": "assets/anim/extra_impatient_run.webp",
       "source": "侧身急躁跑",
       "label": "侧身急躁跑",
       "labelEn": "Impatient side-run",
@@ -1523,7 +1636,7 @@
       "pools": [
         "baifan"
       ],
-      "durationMs": 10042,
+      "durationMs": 5021,
       "width": 640,
       "height": 360,
       "bytes": 1900257
@@ -1531,6 +1644,7 @@
     "extra_expect_meal": {
       "id": "extra_expect_meal",
       "file": "assets/anim/extra_expect_meal.mov",
+      "webp": "assets/anim/extra_expect_meal.webp",
       "source": "期待开饭",
       "label": "期待开饭",
       "labelEn": "Waiting for dinner",
@@ -1538,7 +1652,7 @@
       "pools": [
         "baifan"
       ],
-      "durationMs": 5125,
+      "durationMs": 2562,
       "width": 640,
       "height": 360,
       "bytes": 798246
@@ -1546,6 +1660,7 @@
     "extra_eat_bowl": {
       "id": "extra_eat_bowl",
       "file": "assets/anim/extra_eat_bowl.mov",
+      "webp": "assets/anim/extra_eat_bowl.webp",
       "source": "吃饭·碗饭",
       "label": "吃饭·碗饭",
       "labelEn": "Eating a bowl of rice",
@@ -1553,7 +1668,7 @@
       "pools": [
         "baifan"
       ],
-      "durationMs": 5125,
+      "durationMs": 2562,
       "width": 640,
       "height": 360,
       "bytes": 823809
@@ -1561,6 +1676,7 @@
     "extra_eat_riceball": {
       "id": "extra_eat_riceball",
       "file": "assets/anim/extra_eat_riceball.mov",
+      "webp": "assets/anim/extra_eat_riceball.webp",
       "source": "吃饭团",
       "label": "吃饭团",
       "labelEn": "Eating a rice ball",
@@ -1568,7 +1684,7 @@
       "pools": [
         "baifan"
       ],
-      "durationMs": 5125,
+      "durationMs": 2562,
       "width": 640,
       "height": 360,
       "bytes": 801937
@@ -1769,22 +1885,22 @@
       "minDist": 60,
       "maxDist": 240,
       "margin": 20,
-      "leadSec": 2.0,
-      "tailSec": 2.0
+      "leadSec": 1.0,
+      "tailSec": 1.0
     },
     "move_float_march": {
       "minDist": 40,
       "maxDist": 120,
       "margin": 20,
-      "leadSec": 2.0,
-      "tailSec": 2.0
+      "leadSec": 1.0,
+      "tailSec": 1.0
     },
     "move_run_loop": {
       "minDist": 120,
       "maxDist": 320,
       "margin": 20,
-      "leadSec": 1.75,
-      "tailSec": 4.8
+      "leadSec": 0.875,
+      "tailSec": 2.4
     }
   },
   "sleepSets": [

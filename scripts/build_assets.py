@@ -14,18 +14,28 @@ handful of newer clips may be absent from the mirror; pre-encoded copies
 already committed under `gui/assets/anim/` are kept and included when their
 source is unavailable.
 
+For non-macOS platforms OpenCode uses animated WebP via `ui.image`.  Pass
+`--webm-source` pointing at dsh-pet's original `assets/webm/` directory to
+sample the original 24 fps at 6 fps (every 4th frame, frame-dropped) and store
+it at 12 fps (2x playback speed, duration halved) with WebP q30 into the sibling
+`.webp` files.  Existing WebP files are reused unless `--force` is given.
+
 Usage:
     python3 scripts/build_assets.py \
-        --source /path/to/dsh-pet-mov --out gui
+        --source /path/to/dsh-pet-mov \
+        --webm-source /path/to/dsh-pet/assets/webm \
+        --out gui
 
-Requires `ffprobe` on PATH to read clip durations.  The generated assets are
-checked in, so this only needs to run when the animation set changes.
+Requires `ffprobe` on PATH (and `ffmpeg` when transcoding WebP).  The generated
+assets are checked in, so this only needs to run when the animation set changes.
 """
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import filecmp
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -216,6 +226,11 @@ MOVE_PARAMS = {
 WIDTH = 640
 HEIGHT = 360
 FPS = 24
+PLAYBACK_SPEED = 2
+WEBP_FPS = 12
+WEBP_SAMPLE_FPS = 6
+WEBP_SAMPLE_STEP = FPS // WEBP_SAMPLE_FPS
+WEBP_QUALITY = 30
 PREVIEW = "assets/preview/idle_breathe.webp"
 
 
@@ -301,6 +316,43 @@ def copy_clip(source: Path, dest: Path, force: bool) -> bool:
     return True
 
 
+def transcode_webp(source: Path, dest: Path) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_suffix(".tmp.webp")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-v",
+            "error",
+            "-c:v",
+            "libvpx-vp9",
+            "-i",
+            str(source),
+            "-vf",
+            f"select='not(mod(n,{WEBP_SAMPLE_STEP}))',setpts=N/({WEBP_FPS}*TB),scale={WIDTH}:{HEIGHT}:flags=lanczos",
+            "-fps_mode",
+            "passthrough",
+            "-c:v",
+            "libwebp_anim",
+            "-lossless",
+            "0",
+            "-q:v",
+            str(WEBP_QUALITY),
+            "-compression_level",
+            "6",
+            "-loop",
+            "0",
+            "-an",
+            "-f",
+            "webp",
+            str(tmp),
+        ],
+        check=True,
+    )
+    os.replace(tmp, dest)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -309,8 +361,13 @@ def main() -> int:
         required=True,
         help="directory of dsh-pet-mov .mov files (or its checkout); repeatable",
     )
+    ap.add_argument(
+        "--webm-source",
+        help="dsh-pet assets/webm directory for transcoding non-macOS WebP fallbacks",
+    )
     ap.add_argument("--out", required=True, help="gui directory to write into")
-    ap.add_argument("--force", action="store_true", help="copy clips even if identical")
+    ap.add_argument("--force", action="store_true", help="copy clips / re-encode WebP even if identical")
+    ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 4))
     args = ap.parse_args()
 
     out = Path(args.out).expanduser().resolve()
@@ -331,17 +388,63 @@ def main() -> int:
             copied += 1
     print(f"copied {copied} of {len(sources)} available clips ...")
 
+    webm_dir = Path(args.webm_source).expanduser().resolve() if args.webm_source else None
+    webm_clips: dict[str, Path] = {}
+    if webm_dir and webm_dir.is_dir():
+        for clip in sorted(webm_dir.glob("*.webm")):
+            if clip.stem in ANIMATIONS:
+                webm_clips[clip.stem] = clip
+    elif webm_dir:
+        print(f"webm source directory not found: {webm_dir}", file=sys.stderr)
+
+    webp_jobs = []
+    for name, (slug, _) in ANIMATIONS.items():
+        source = webm_clips.get(name)
+        dest = anim_dir / f"{slug}.webp"
+        if source and (args.force or not dest.exists() or dest.stat().st_size == 0):
+            webp_jobs.append((source, dest))
+    if webp_jobs:
+        print(
+            f"transcoding {len(webp_jobs)} WebP fallback clips at {WIDTH}x{HEIGHT} "
+            f"(sample {WEBP_SAMPLE_FPS} fps -> play {WEBP_FPS} fps, q{WEBP_QUALITY}) ..."
+        )
+
+        def work(item):
+            source, dest = item
+            try:
+                transcode_webp(source, dest)
+                return None
+            except Exception as exc:  # noqa: BLE001
+                return f"{dest.stem}: {exc}"
+
+        failures = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            for index, error in enumerate(pool.map(work, webp_jobs), 1):
+                if error:
+                    failures.append(error)
+                    print(f"  [{index}/{len(webp_jobs)}] FAILED {error}", file=sys.stderr)
+                elif index % 10 == 0 or index == len(webp_jobs):
+                    print(f"  [{index}/{len(webp_jobs)}] encoded")
+        if failures:
+            print(f"{len(failures)} WebP clip(s) failed; catalog not written", file=sys.stderr)
+            return 1
+
     animations = {}
     missing: list[str] = []
+    missing_webp: list[str] = []
     for name, (slug, label_en) in ANIMATIONS.items():
         dest = anim_dir / f"{slug}.mov"
         if not dest.exists():
             missing.append(name)
             continue
-        duration = probe_duration(dest)
+        webp_dest = anim_dir / f"{slug}.webp"
+        if not webp_dest.exists():
+            missing_webp.append(name)
+        duration = probe_duration(dest) / PLAYBACK_SPEED
         animations[slug] = {
             "id": slug,
             "file": f"assets/anim/{slug}.mov",
+            "webp": f"assets/anim/{slug}.webp",
             "source": name,
             "label": name,
             "labelEn": label_en,
@@ -354,6 +457,8 @@ def main() -> int:
         }
     if missing:
         print(f"warning: clips without a .mov asset were skipped: {missing}", file=sys.stderr)
+    if missing_webp:
+        print(f"warning: clips without a WebP fallback: {missing_webp}", file=sys.stderr)
 
     for cat in CATEGORIES:
         cat["actions"] = [
@@ -370,19 +475,35 @@ def main() -> int:
         "preview": PREVIEW,
         "width": WIDTH,
         "height": HEIGHT,
-        "fps": FPS,
+        "fps": FPS * PLAYBACK_SPEED,
+        "webpFps": WEBP_FPS,
         "animations": animations,
         "pools": POOLS,
         "categories": CATEGORIES,
         "animationWeights": {"idle": 10, "turn": 5, "move": 5},
-        "moveParams": MOVE_PARAMS,
+        "moveParams": {
+            slug: {
+                **params,
+                "leadSec": round(params["leadSec"] / PLAYBACK_SPEED, 4),
+                "tailSec": round(params["tailSec"] / PLAYBACK_SPEED, 4),
+            }
+            for slug, params in MOVE_PARAMS.items()
+        },
         "sleepSets": [{"start": ["sleep_start"], "loop": ["sleep_loop"], "wake": ["sleep_wake"]}],
     }
     (data_dir / "catalog.json").write_text(
         json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     total = sum(a["bytes"] for a in animations.values())
-    print(f"wrote {len(animations)} animations ({total / 1024 / 1024:.1f} MiB) and data/catalog.json")
+    webp_total = sum(
+        (anim_dir / f"{a['id']}.webp").stat().st_size
+        for a in animations.values()
+        if (anim_dir / f"{a['id']}.webp").exists()
+    )
+    print(
+        f"wrote {len(animations)} animations (MOV {total / 1024 / 1024:.1f} MiB, "
+        f"WebP {webp_total / 1024 / 1024:.1f} MiB) and data/catalog.json"
+    )
     return 0
 
 

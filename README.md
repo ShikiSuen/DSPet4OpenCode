@@ -12,7 +12,7 @@ DSPet 把 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid`（
 
 ## 特色
 
-- **115 段 dsh-pet 動畫**：採用 dsh-pet-mov 的 HEVC-with-Alpha MOV（640×360、24 fps，alpha 保留），待機、點擊回應、移動、碎碎念、工作狀態、餘額、睡覺、小動作／玩耍／吃什麼／時節／文字，以及吃白飯特別動作。透過 OpenCode 原生 `ui.video` 播放（macOS AVFoundation 支援透明 HEVC），比動態 WebP 更清晰也更小（87 MiB vs 104.5 MiB）。
+- **115 段 dsh-pet 動畫**：macOS 使用 dsh-pet-mov 的 HEVC-with-Alpha MOV（640×360、24 fps 素材以 2× 速率播放＝等效 48 fps，alpha 保留），透過 OpenCode 原生 `ui.video` 播放，比先前 360×203 動態 WebP 更清晰也更小（87 MiB vs 104.5 MiB）；其餘平台使用同解析度的 animated WebP fallback（640×360、從 24 fps 每 4 幀抽 1 幀＝6 fps 取樣、以 12 fps 時間戳播放＝2× 速率、q30，alpha 保留），由 Rune `ui.image` 原生播放。涵蓋待機、點擊回應、移動、碎碎念、工作狀態、餘額、睡覺、小動作／玩耍／吃什麼／時節／文字，以及吃白飯特別動作。
 - **Rust 引擎（`dspet-core`）**：以 JSON-lines 經 stdin/stdout 與 GUI 插件通訊；模擬 60 Hz 幾何/物理、動畫狀態機、氣泡、提醒與持久化。release 二進位只有約 700 KB，無 async runtime、只依賴 `serde`／`serde_json`。
 - **真實互動手感**：
   - 點擊 → 隨機點擊回應動畫 + 台詞 + 點擊音效。
@@ -39,7 +39,7 @@ DSPet 把 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid`（
 
 - OpenCode Desktop **2.6.7+**（GUI plugin contract 1.22；實測 2.6.7 / contract 1.23）。
 - 穩定版 Rust 工具鏈（`cargo`；實測 Rust 1.98）。**不需要** Node.js 或任何 npm 套件。
-- 只有想重新產生動畫素材時才需要 `ffprobe`（補轉新 MOV 另需 macOS `swiftc`／`ffmpeg`）；`gui/assets/anim/` 已隨倉庫附上。
+- 只有想重新產生動畫素材時才需要 `ffprobe`／`ffmpeg`（補轉新 MOV 另需 macOS `swiftc`）；`gui/assets/anim/` 已隨倉庫附上。
 
 ```sh
 # 在 DSPet4OpenCode 倉庫根目錄
@@ -71,7 +71,7 @@ scripts/uninstall.sh                                     # 移除插件與引擎
 scripts/uninstall.sh --purge                             # 連同 plugin-data/dspet 一起刪除
 ```
 
-> **插件信任**：OpenCode 會以插件原始碼（JS／JSON／SVG 等）的 SHA-256 記住信任；更新插件後需要重新確認。`assets/` 下的 MOV／預覽 WebP／WAV 與 `bin/` 下的 Rust 執行檔是安裝腳本從本機倉庫建置、複製而來，不在 OpenCode 的插件信任雜湊範圍內；請只從你信任的來源安裝。
+> **插件信任**：OpenCode 會以插件原始碼（JS／JSON／SVG 等）的 SHA-256 記住信任；更新插件後需要重新確認。`assets/` 下的 MOV／WebP／WAV 與 `bin/` 下的 Rust 執行檔是安裝腳本從本機倉庫建置、複製而來，不在 OpenCode 的插件信任雜湊範圍內；請只從你信任的來源安裝。
 
 ### 進階：自訂引擎路徑或開發模式
 
@@ -195,7 +195,8 @@ DSPet4OpenCode/
 │   ├── lib/{sidecar,ai,overlay,settings,dialogs,menu}.js
 │   ├── locales/{en,zh,zht}.json
 │   ├── data/catalog.json        # 115 段動畫目錄（由腳本產生）
-│   ├── assets/anim/*.mov        # whale-maid HEVC-alpha 動畫（87 MiB）
+│   ├── assets/anim/*.mov        # macOS HEVC-alpha 動畫（87 MiB）
+│   ├── assets/anim/*.webp       # 其他平台 animated WebP fallback（640×360／6 fps 取樣、12 fps 播放／q30）
 │   ├── assets/preview/idle_breathe.webp  # 對話框／影片載入預覽
 │   ├── assets/sound/click.wav
 │   └── icons/logo.svg
@@ -210,7 +211,10 @@ DSPet4OpenCode/
 cargo test --workspace        # 35 個測試：引擎、物理、待辦/筆記/AI、store、CLI 協定
 cargo build --release -p dspet-core
 target/debug/dspet-core demo --locale zht --width 1400 --height 900   # 印出一份 snapshot JSON
-python3 scripts/build_assets.py --source ~/Repos/dsh-pet-mov --out gui   # 複製 MOV + catalog（需 ffprobe）
+python3 scripts/build_assets.py \
+  --source ~/Repos/dsh-pet-mov \
+  --webm-source /path/to/dsh-pet/dsh-pet/assets/webm \
+  --out gui                                      # 複製 MOV + 產生平台 WebP fallback + catalog
 scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到隔離的 OpenCode 測試環境
 ```
 
@@ -224,7 +228,7 @@ scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到
 | dsh-pet | DSPet4OpenCode |
 | --- | --- |
 | DSH Web／Electron 桌面透明小窗／獨立模式 | 只做 OpenCode Desktop 視窗內的 `window.overlay` 寵物（GUI-only addon） |
-| 100+ VP9 alpha WebM 動畫（640×360） | 115 段 HEVC-alpha MOV（640×360、24 fps、alpha 保留），以 `ui.video` 播放；預覽用一張 WebP |
+| 100+ VP9 alpha WebM 動畫（640×360） | macOS：115 段 HEVC-alpha MOV（640×360、24 fps 素材、2× 播放＝48 fps、alpha 保留）以 `ui.video` 播放；其餘平台：同解析度 animated WebP（6 fps 取樣、12 fps 播放＝2×、q30）以 `ui.image` 播放 |
 | 多開、自訂 pet pack | 同伴 0–3 隻（同角色）；不支援外部 pet pack |
 | 拖曳彈簧、甩拋、重力反彈、撞擊動畫 | 已實作（Rust）；`ui.frame` 旋轉/縮放做飛行傾斜，無鏡像翻面素材 |
 | 工作狀態六檔＋具體工具文字 | 六檔動畫＋狀態氣泡；事件未帶工具名，工作氣泡為通用文案 |
@@ -244,7 +248,7 @@ scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到
 - **AI 依賴 OpenCode 伺服器**：AI 聊天／AI 碎碎念需要伺服器在線且模型可用；失敗時聊天退回內建回覆並在對話窗顯示原因，AI 碎碎念退回內建台詞。
 - **無語音、無餘額、無天氣、無自訂寵物種類**：見上方對照表。
 - **動畫鏡像**：`facing` 只用於移動方向，素材本身不鏡像翻轉。
-- **影片素材平台**：目前打包的是 macOS AVFoundation 原生支援的 HEVC-alpha MOV；Windows／Linux 的 `ui.video` 需再提供對應平台格式（例如上游 WebM 或動態 WebP fallback），本版尚未附上。
+- **平台素材差異**：macOS 用 HEVC-alpha MOV + `ui.video`（`Video.SetRate(2)`）；Windows／Linux／Web 用 640×360、6 fps 取樣（12 fps 播放、2×）q30 的 animated WebP + `ui.image`。Windows／Linux 的 WebP 解碼由 OpenCode 內建 Rune 圖片管線處理，不依賴 `ui.video` 的平台編解碼器。
 - **字型**：未打包 dsh-pet 的中文字型（`上首軟糖體.ttf` 4 MB），介面與氣泡使用 OpenCode／系統字型。
 
 ## 授權

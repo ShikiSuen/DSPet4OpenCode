@@ -134,11 +134,11 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 
 ## 6. 為什麼是 HEVC-alpha MOV + `ui.video`
 
-- dsh-pet 上游素材是 VP9 alpha WebM（640×360、24 fps）。在 macOS 上，OpenCode Desktop 的 `ui.video` 走 AVFoundation；AVFoundation 對 VP9 alpha WebM 不支援或會遺失透明，但原生支援 **HEVC-with-Alpha (`hvc1`)**。因此我們改用 [dsh-pet-mov](https://github.com/dsh-tauri/dsh-pet-mov) 從上游轉出的透明 MOV；macOS 播放有正確 alpha，解析度是完整 640×360、24 fps，且 115 段合計 87 MiB，比先前 360×203、15 fps 的 115 段動態 WebP（104.5 MiB）更小。
+- dsh-pet 上游素材是 VP9 alpha WebM（640×360、24 fps）。在 macOS 上，OpenCode Desktop 的 `ui.video` 走 AVFoundation；AVFoundation 對 VP9 alpha WebM 不支援或會遺失透明，但原生支援 **HEVC-with-Alpha (`hvc1`)**。因此我們改用 [dsh-pet-mov](https://github.com/dsh-tauri/dsh-pet-mov) 從上游轉出的透明 MOV；macOS 播放有正確 alpha，解析度是完整 640×360、24 fps，且 115 段合計 87 MiB，比先前 360×203、15 fps 的 115 段動態 WebP（104.5 MiB）更小。播放時以 `Video.SetRate(handle, 2)` 加速到 2×（等效 48 fps）；catalog 的 `durationMs` 與移動動畫的 `leadSec`／`tailSec` 都同步縮半，確保引擎計時與畫面一致。
 - 上游 dsh-pet-mov 目前包含 109 段；較新的 6 段（`impact_dizzy` 與 5 段吃白飯 extras）由我們用 dsh-pet 的 `scripts/encode_hevc_alpha.sh`（AVAssetWriter + `hevcWithAlpha`）從原始 WebM 補轉，與其他 MOV 同為 640×360／24 fps。
 - `scripts/build_assets.py` 直接複製 `.mov` 到 `gui/assets/anim/<slug>.mov`、以 `ffprobe` 讀取 `durationMs` 並產生 `gui/data/catalog.json`。`gui/assets/preview/idle_breathe.webp` 是一張小幅動態 WebP，用於對話框插圖與影片載入／失敗時的 poster。
 - 播放控制：`overlay.js` 以 `Video.Open(file, { playing, muted, loop })` 為每隻寵物維護一個原生 handle，key 為 `animToken + file`；Rust 換動畫時 `animToken` 遞增，GUI 先 `Video.Release` 舊 handle 再開新的，確保同一段動畫也能從第 0 幀重播（inline `ui.video({ src })` 會依 src 重用 handle，不能這樣用）。`ui.video({ video: handle, poster })` 繪製，並把 `Video.State(handle).status` 放進 overlay memo 的 version，載入完成／失敗時重繪。
-- **跨平台取捨**：Rune `ui.video` 在 macOS 是 AVFoundation、Windows 是 Media Foundation、Linux 是 GStreamer；HEVC-alpha MOV 只有 macOS 原生支援。Rune 的 `ui.image` 動畫解碼只支援 GIF／WebP／APNG（AVIF 只支援 still，`avis` 序列會在原生效解碼器被拒絕；JXL 動畫只畫第一幀）。因此 Windows／Linux 若要沿用影片，需提供平台對應素材（例如上游 VP9-alpha WebM，且需實測各平台 alpha 支援）或退回動態 WebP。目前版本打包的是 macOS MOV。
+- **跨平台分流**：Rune `ui.video` 在 macOS 是 AVFoundation、Windows 是 Media Foundation、Linux 是 GStreamer；HEVC-alpha MOV 只有 macOS 原生支援。Rune 的 `ui.image` 動畫解碼支援 GIF／WebP／APNG（AVIF 只支援 still，`avis` 序列會被原生解碼器拒絕；JXL 動畫只畫第一幀）。因此 `App.Platform === "macos"` 時走 `ui.video` + `.mov`；其餘平台改走 `ui.image` + 同資料夾的 `.webp` fallback。WebP fallback 由 `build_assets.py --webm-source` 從上游 640×360、24 fps WebM 每 4 幀選 1 幀（6 fps 取樣），再以 12 fps 時間戳封裝（2× 速率、總長度減半），`scale=640:360`、`-q:v 30`，alpha 保留。GUI 以 catalog 的 `webp` 欄位（或把 `.mov` 副檔名換成 `.webp`）找到對應檔案。
 
 ## 7. GUI 渲染細節與宿主 quirk
 
@@ -146,7 +146,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - **`ui.frame` 的 `onDrag` quirk（contract 1.22／1.23 宿主實作）**：`ui.frame` 支援 `onContextMenu`，但其 Rust builder（`frame_inner`）漏接 `onDrag`；`ui.box` 的標準 prop pass 支援 `onDrag` 但沒有 `onContextMenu`。解法：外層 `ui.frame` 只負責 `rotate`／`scale`／`onContextMenu`，內層 `ui.box({ w:"full", h:"full" })` 負責 `onPress`／`onDrag`／`onHover`。兩者用同一個 pet rect；右鍵事件由內層冒泡到外層。
 - **氣泡**：`estimateBubble` 估計文字換行（CJK 全形逐字、拉丁以單字＋詞尾空白計寬）決定寬高。padding 分兩級：單行維持 `padX 12 / padY 8 / 藍點 leading 12 / gap 8`；`probe.lines > 1` 的真正多行氣泡改用 `padX 18 / padY 12 / 藍點 leading 16 / gap 10`，氣泡並加寬相同幅度以維持原本斷行。預設放在寵物上方，若上方空間不足（`aboveTop < safeTop`，避開頂部 chrome）就放下方，仍不足才夾在視窗內。氣泡由「旋轉 45° 的小方塊尾巴 + 圓角卡片」組成；文字寬度為 `bubbleW - padSum - 2`（`padSum = dotLead + padX + dotSpace`），避免 Rune 文字量測超出氣泡。
 - **懸停名牌**：`hoverChanged` signal 更新 Memo version；名牌顯示名字 + 狀態（working／thinking／waiting／sleeping／dragging）。
-- **避免抖動**：overlay Memo key 只用 `state.rev`、視窗尺寸、hover 版本、drag 版本、影片／圖片狀態；拉動時 `state.rev` 每個物理 snapshot 增加，宿主重建樹但 `ui.video` 的 handle 與 key 不含位置（只有 `animToken` 變更才換 handle），所以動畫不會重新開始。
+- **避免抖動**：overlay Memo key 只用 `state.rev`、視窗尺寸、hover 版本、drag 版本、影片／圖片狀態；拉動時 `state.rev` 每個物理 snapshot 增加，宿主重建樹但 macOS 的 `ui.video` handle 與非 macOS 的 `ui.image` 都不含位置（只有 `animToken` 變更才換 handle／重播），所以動畫不會重新開始。
 - **動畫子選單**：`menu.js` 直接讀 `gui/data/catalog.json`，分成 Basics／Movement／Whispers／Work status／Balance／Sleep／Special 與五個隨機分類；標題依 `I18n.Locale().id` 選中文原名或英文 `labelEn`。
 
 ## 8. 持久化與併發
@@ -162,4 +162,4 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - 引擎只讀寫 `--data-dir` 下的 JSON 檔，不存取工作區或其他路徑。
 - 所有使用者文字（聊天、待辦、筆記、人設、名字）在進入氣泡前會去除控制字元並截斷（氣泡 240 字元）；AI prompt 中的人設上限 2000 字元；筆記 Markdown 連結只放行 `http(s)`。
 - AI 暫存 session 標題固定為 `DSPet chat`，不帶任何憑證；模型呼叫本身沿用 OpenCode 伺服器現有的 provider 認證。
-- 插件資料夾中的 `assets/`（MOV、預覽 WebP、WAV）與 `bin/dspet-core` 不在 OpenCode 的插件原始碼信任雜湊內；只從可信任的倉庫／安裝腳本安裝。
+- 插件資料夾中的 `assets/`（MOV、WebP、WAV）與 `bin/dspet-core` 不在 OpenCode 的插件原始碼信任雜湊內；只從可信任的倉庫／安裝腳本安裝。
