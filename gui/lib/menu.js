@@ -1,7 +1,9 @@
-// The pet's right-click context menu, built with the host's native Menu service.
+// The pet's context menu. The in-window overlay uses the host's native Menu service;
+// the separate desktop window draws the same menu inside its own transparent window
+// because a native menu anchored to the parent window cannot open outside that window.
 
 function createMenu(env) {
-    const { Menu, t, catalog } = env;
+    const { ui, Menu, t, catalog } = env;
     const zh = () => {
         const id = env.localeId();
         return id === "zh" || id === "zht";
@@ -28,7 +30,7 @@ function createMenu(env) {
     function build(petId) {
         const state = env.getState();
         const pet = state && state.pets ? state.pets.find((p) => p.id === petId) : null;
-        const name = pet ? pet.name : (state && state.config ? state.config.name : "DSPet");
+        const name = pet ? pet.name : state && state.config ? state.config.name : "DSPet";
         const sleeping = !!(pet && pet.sleeping);
         const pools = catalog.pools || {};
         const children = [];
@@ -103,7 +105,224 @@ function createMenu(env) {
         });
     }
 
-    return { open };
+    // ------------------------------------------------------------------
+    // Desktop-window menu (drawn inside the aux window itself)
+    // ------------------------------------------------------------------
+
+    let desktop = null;
+
+    function notifyDesktopMenu() {
+        if (env.menuChanged && typeof env.menuChanged.Fire === "function") env.menuChanged.Fire();
+    }
+
+    function closeDesktop() {
+        if (!desktop) return false;
+        desktop = null;
+        notifyDesktopMenu();
+        return true;
+    }
+
+    function openDesktop(petId, x, y) {
+        const built = build(petId);
+        desktop = {
+            petId,
+            x: Number.isFinite(x) ? x : 0,
+            y: Number.isFinite(y) ? y : 0,
+            root: { title: built.label || "", items: built.items },
+            stack: [],
+        };
+        notifyDesktopMenu();
+    }
+
+    function isDesktopOpen() {
+        return !!desktop;
+    }
+
+    function currentPage() {
+        if (!desktop) return null;
+        return desktop.stack.length > 0 ? desktop.stack[desktop.stack.length - 1] : desktop.root;
+    }
+
+    function chooseDesktop(item, view) {
+        if (!desktop) return;
+        if (Array.isArray(item.children) && item.children.length > 0) {
+            desktop.stack.push({ title: item.title, items: item.children });
+            notifyDesktopMenu();
+            return;
+        }
+        const petId = desktop.petId;
+        const id = item.id;
+        closeDesktop();
+        if (id) env.runMenuAction(petId, id);
+    }
+
+    function popDesktopPage() {
+        if (!desktop || desktop.stack.length === 0) return;
+        desktop.stack.pop();
+        notifyDesktopMenu();
+    }
+
+    function desktopRow(view, item, index, hasChildren, isBack) {
+        const children = [];
+        if (isBack) {
+            children.push(
+                ui.text("← " + t("menu.back"), {
+                    key: "dspet-desktop-menu-back-text-" + index,
+                    size: 13,
+                    lineHeight: 18,
+                    color: "text-base",
+                    grow: 1,
+                    minW: 0,
+                    noWrap: true,
+                    truncate: true,
+                })
+            );
+        } else {
+            if (item.icon) {
+                children.push(
+                    ui.icon(item.icon, {
+                        key: "dspet-desktop-menu-icon-" + index,
+                        size: 15,
+                        color: "icon-weak",
+                    })
+                );
+            }
+            children.push(
+                ui.text(item.title, {
+                    key: "dspet-desktop-menu-title-" + index,
+                    size: 13,
+                    lineHeight: 18,
+                    color: "text-base",
+                    grow: 1,
+                    minW: 0,
+                    noWrap: true,
+                    truncate: true,
+                })
+            );
+            if (hasChildren) {
+                children.push(
+                    ui.icon("chevron-right", {
+                        key: "dspet-desktop-menu-chevron-" + index,
+                        size: 14,
+                        color: "icon-weak",
+                    })
+                );
+            }
+        }
+        return ui.row(
+            {
+                key: "dspet-desktop-menu-row-" + index + "-" + (isBack ? "back" : item.id || "item"),
+                w: "full",
+                h: 30,
+                px: 8,
+                gap: 8,
+                align: "center",
+                radius: 6,
+                hover: "surface-hover",
+                cursor: "pointer",
+                role: "button",
+                label: isBack ? t("menu.back") : item.title,
+                onPress: view.Handler(() => {
+                    if (isBack) popDesktopPage();
+                    else chooseDesktop(item, view);
+                }),
+            },
+            children
+        );
+    }
+
+    function renderDesktop(view, width, height) {
+        if (!desktop || width <= 0 || height <= 0) return null;
+        const page = currentPage();
+        if (!page) return null;
+        const margin = 8;
+        const panelW = Math.min(236, Math.max(140, width - margin * 2));
+        const rowH = 30;
+        const sepSpace = 9;
+        const padX = 6;
+        const padY = 6;
+        const rows = [];
+        let contentH = padY * 2;
+        let index = 0;
+        if (desktop.stack.length > 0) {
+            rows.push(desktopRow(view, null, index, false, true));
+            contentH += rowH;
+            rows.push(ui.box({ key: "dspet-desktop-menu-back-sep", w: "full", h: 1, my: 4, fill: "border-weak" }));
+            contentH += sepSpace;
+            index += 1;
+        }
+        for (const item of page.items || []) {
+            if (item.kind === "separator") {
+                rows.push(
+                    ui.box({
+                        key: "dspet-desktop-menu-sep-" + index,
+                        w: "full",
+                        h: 1,
+                        my: 4,
+                        fill: "border-weak",
+                    })
+                );
+                contentH += sepSpace;
+            } else {
+                const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+                rows.push(desktopRow(view, item, index, hasChildren, false));
+                contentH += rowH;
+            }
+            index += 1;
+        }
+        const maxPanelH = Math.max(120, height - margin * 2);
+        const panelH = Math.min(contentH, maxPanelH);
+        const panelX = clamp(desktop.x - panelW - 8, margin, Math.max(margin, width - panelW - margin));
+        const panelY = clamp(
+            Math.min(desktop.y - 8, height - margin - panelH),
+            margin,
+            Math.max(margin, height - panelH - margin)
+        );
+        const list = ui.col(
+            {
+                key: "dspet-desktop-menu-list",
+                w: "full",
+                h: Math.max(40, panelH - padY * 2),
+                scrollY: contentH > panelH,
+            },
+            rows
+        );
+        const panel = ui.box(
+            {
+                key: "dspet-desktop-menu-panel",
+                pin: { left: Math.round(panelX), top: Math.round(panelY) },
+                w: panelW,
+                h: panelH,
+                px: padX,
+                py: padY,
+                radius: 10,
+                fill: "surface-2",
+                border: "border-base",
+                borderWidth: 1,
+                clip: 10,
+                role: "group",
+                label: page.title || "",
+                onPress: view.Handler(() => {}),
+            },
+            [list]
+        );
+        const backdrop = ui.frame({
+            key: "dspet-desktop-menu-backdrop",
+            direction: "box",
+            pin: { left: 0, top: 0 },
+            w: "full",
+            h: "full",
+            onPress: view.Handler(() => closeDesktop()),
+            onContextMenu: view.Handler(() => closeDesktop()),
+        });
+        return ui.box({ key: "dspet-desktop-menu", w: "full", h: "full" }, [backdrop, panel]);
+    }
+
+    function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+    }
+
+    return { open, openDesktop, closeDesktop, isDesktopOpen, renderDesktop };
 }
 
 module.exports = { createMenu };

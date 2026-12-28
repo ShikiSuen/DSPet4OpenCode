@@ -59,6 +59,7 @@
   "menu.home": "Return to corner",
   "menu.hide": "Hide for now",
   "menu.settings": "DSPet settings…",
+  "menu.back": "Back",
 
   "toast.hidden.title": "{{name}} is hiding",
   "toast.hidden.body": "Use the titlebar icon, the DSPet: Show or hide pet command, or the menu below to bring the pet back.",

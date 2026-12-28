@@ -59,6 +59,7 @@
   "menu.home": "回到角落",
   "menu.hide": "先躲起来",
   "menu.settings": "DSPet 设置…",
+  "menu.back": "返回",
 
   "toast.hidden.title": "{{name}} 躲起来了",
   "toast.hidden.body": "可以从标题栏图标、DSPet：显示或隐藏宠物命令，或下方按钮把宠物叫回来。",

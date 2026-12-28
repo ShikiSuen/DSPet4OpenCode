@@ -39,6 +39,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const changed = ctx.CreateSignal();
     const uiChanged = ctx.CreateSignal();
     const hoverChanged = ctx.CreateSignal();
+    const menuChanged = ctx.CreateSignal();
 
     const t = (key, args) => I18n.T(key, args);
     const localeId = () => {
@@ -86,6 +87,10 @@ module.exports = plugin.defineWindow((ctx) => {
     let desktopWindowRegistered = false;
     let desktopWindowOpen = false;
     let desktopPos = null;
+    let desktopDragSlackX = 0;
+    let desktopDragSlackY = 0;
+    let desktopMovePending = null;
+    let desktopMoveTimer = null;
     let desktopLeader = false;
     let desktopLeaderTimer = null;
     let leaderStore = null;
@@ -113,6 +118,7 @@ module.exports = plugin.defineWindow((ctx) => {
         changed,
         uiChanged,
         hoverChanged,
+        menuChanged,
         editors: {
             name: ctx.CreateEditor(""),
             persona: ctx.CreateEditor(""),
@@ -152,11 +158,17 @@ module.exports = plugin.defineWindow((ctx) => {
         openNotes: (noteId) => openNotes(noteId),
         openContextMenu: (petId, x, y) => {
             if (!menu) return;
-            const point = desktopMenuPoint(x, y);
-            menu.open(petId, point.x, point.y);
+            if (desktopWindowActive()) {
+                menu.openDesktop(petId, x, y);
+                return;
+            }
+            menu.open(petId, x, y);
         },
         desktopWindowMode: () => desktopWindowActive(),
-        moveDesktopWindow: (dx, dy) => moveDesktopWindow(dx, dy),
+        beginDesktopDrag: () => resetDesktopDrag(),
+        queueDesktopWindowMove: (dx, dy) => queueDesktopWindowMove(dx, dy),
+        finishDesktopDrag: (dx, dy) => finishDesktopDrag(dx, dy),
+        renderDesktopMenu: (view, width, height) => (menu ? menu.renderDesktop(view, width, height) : null),
         runMenuAction: (petId, id) => handleMenuAction(petId, id),
         sidecarStatus: () => (sidecar ? sidecar.status() : "starting"),
         sidecarDetail: () => (sidecar ? sidecar.detail() : ""),
@@ -228,51 +240,66 @@ module.exports = plugin.defineWindow((ctx) => {
         };
     }
 
-    function desktopMenuPoint(localX, localY) {
-        if (!desktopWindowActive() || !desktopWindowOpen || !desktopPos || !Windows) {
-            return { x: localX, y: localY };
+    function clampDesktopWindowPosition(nextX, nextY) {
+        const display = primaryDisplay();
+        if (!display) return { x: nextX, y: nextY };
+        const work = logicalWorkRect(display);
+        // Overlay clamps the pet inside the aux window; use the same rendered position so
+        // the pet can reach every work-area edge while the transparent window may extend
+        // past the screen.
+        const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
+        const clamped = { x: nextX, y: nextY };
+        if (pet) {
+            const petX = clampNumber(pet.x, 0, Math.max(0, desktopWindowSize.width - pet.w));
+            const petY = clampNumber(pet.y, 0, Math.max(0, desktopWindowSize.height - pet.h));
+            const minX = work.x - petX;
+            const maxX = work.x + work.w - petX - pet.w;
+            const minY = work.y - petY;
+            const maxY = work.y + work.h - petY - pet.h;
+            clamped.x = clampNumber(nextX, minX, Math.max(minX, maxX));
+            clamped.y = clampNumber(nextY, minY, Math.max(minY, maxY));
+        } else {
+            const minX = work.x;
+            const maxX = work.x + work.w - desktopWindowSize.width;
+            const minY = work.y;
+            const maxY = work.y + work.h - desktopWindowSize.height;
+            clamped.x = clampNumber(nextX, minX, Math.max(minX, maxX));
+            clamped.y = clampNumber(nextY, minY, Math.max(minY, maxY));
         }
-        let parent = null;
-        try {
-            parent = Windows.ParentBounds();
-        } catch {}
-        if (!parent) return { x: localX, y: localY };
-        const scale = typeof parent.scale === "number" && parent.scale > 0 ? parent.scale : 1;
-        return {
-            x: desktopPos.x + localX - parent.x / scale,
-            y: desktopPos.y + localY - parent.y / scale,
-        };
+        return clamped;
     }
 
-    function moveDesktopWindow(dx, dy) {
+    function cancelDesktopMoveTimer() {
+        if (desktopMoveTimer) {
+            try {
+                task.cancel(desktopMoveTimer);
+            } catch {}
+            desktopMoveTimer = null;
+        }
+        desktopMovePending = null;
+    }
+
+    function resetDesktopDrag() {
+        cancelDesktopMoveTimer();
+        desktopDragSlackX = 0;
+        desktopDragSlackY = 0;
+    }
+
+    function applyDesktopDragMove(dx, dy) {
         if (!desktopWindowOpen || !Windows || !desktopPos) return false;
         if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
-        if (dx === 0 && dy === 0) return true;
-        let nextX = desktopPos.x + dx;
-        let nextY = desktopPos.y + dy;
-        const display = primaryDisplay();
-        if (display) {
-            const work = logicalWorkRect(display);
-            const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
-            if (pet) {
-                const minX = work.x - pet.x;
-                const maxX = work.x + work.w - pet.x - pet.w;
-                const minY = work.y - pet.y;
-                const maxY = work.y + work.h - pet.y - pet.h;
-                nextX = clampNumber(nextX, minX, Math.max(minX, maxX));
-                nextY = clampNumber(nextY, minY, Math.max(minY, maxY));
-            } else {
-                const minX = work.x;
-                const maxX = work.x + work.w - desktopWindowSize.width;
-                const minY = work.y;
-                const maxY = work.y + work.h - desktopWindowSize.height;
-                nextX = clampNumber(nextX, minX, Math.max(minX, maxX));
-                nextY = clampNumber(nextY, minY, Math.max(minY, maxY));
-            }
-        }
-        const roundedX = Math.round(nextX);
-        const roundedY = Math.round(nextY);
-        if (roundedX === desktopPos.x && roundedY === desktopPos.y) return true;
+        const desiredX = desktopPos.x + (dx - desktopDragSlackX);
+        const desiredY = desktopPos.y + (dy - desktopDragSlackY);
+        const clamped = clampDesktopWindowPosition(desiredX, desiredY);
+        const roundedX = Math.round(clamped.x);
+        const roundedY = Math.round(clamped.y);
+        const movedX = roundedX - desktopPos.x;
+        const movedY = roundedY - desktopPos.y;
+        // Rune reports drag dx/dy relative to the window as it was when the gesture began.
+        // Any travel lost to screen-edge clamping must not accumulate into later movement.
+        desktopDragSlackX = dx - movedX;
+        desktopDragSlackY = dy - movedY;
+        if (movedX === 0 && movedY === 0) return true;
         desktopPos = { x: roundedX, y: roundedY };
         try {
             Windows.Open(DESKTOP_WINDOW_ID, { x: roundedX, y: roundedY });
@@ -280,6 +307,37 @@ module.exports = plugin.defineWindow((ctx) => {
             Console.Warn("DSPet desktop window move failed:", String(err));
         }
         return true;
+    }
+
+    function queueDesktopWindowMove(dx, dy) {
+        if (!desktopWindowOpen || !Windows || !desktopPos) return false;
+        if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+        desktopMovePending = { dx, dy };
+        if (desktopMoveTimer) return true;
+        // One window move per frame. Pointer events queued before the next parent poll all
+        // share the same auxiliary-window origin; coalescing them keeps the residual dx/dy
+        // model exact instead of applying each residual against a still-unmoved window.
+        desktopMoveTimer = task.delay(0, () => {
+            desktopMoveTimer = null;
+            const pending = desktopMovePending;
+            desktopMovePending = null;
+            if (!pending || !desktopWindowOpen) return;
+            applyDesktopDragMove(pending.dx, pending.dy);
+        });
+        return true;
+    }
+
+    function finishDesktopDrag(dx, dy) {
+        cancelDesktopMoveTimer();
+        if (!desktopWindowOpen || !Windows || !desktopPos) {
+            desktopDragSlackX = 0;
+            desktopDragSlackY = 0;
+            return false;
+        }
+        const ok = applyDesktopDragMove(dx, dy);
+        desktopDragSlackX = 0;
+        desktopDragSlackY = 0;
+        return ok;
     }
 
     function clampNumber(value, min, max) {
@@ -325,6 +383,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 Console.Warn("DSPet desktop window open failed:", String(err));
             }
         } else if (!shouldOpen && desktopWindowOpen) {
+            resetDesktopDrag();
+            if (menu && typeof menu.closeDesktop === "function") menu.closeDesktop();
             try {
                 Windows.Close(DESKTOP_WINDOW_ID);
             } catch {}
@@ -1334,6 +1394,19 @@ module.exports = plugin.defineWindow((ctx) => {
     Server.OnEvent("permission.", { allServers: true }).Connect(onPermissionEvent);
     Server.OnEvent("form.", { allServers: true }).Connect(onFormEvent);
 
+    if (Windows && Windows.Changed && typeof Windows.Changed.Connect === "function") {
+        Windows.Changed.Connect((id) => {
+            if (id !== DESKTOP_WINDOW_ID || !desktopWindowOpen || !menu) return;
+            if (!menu.isDesktopOpen || !menu.isDesktopOpen()) return;
+            let focused = false;
+            try {
+                const info = (Windows.List() || []).find((w) => w && w.id === DESKTOP_WINDOW_ID);
+                focused = !!(info && info.open && info.focused);
+            } catch {}
+            if (!focused) menu.closeDesktop();
+        });
+    }
+
     ctx.Disposing.Connect(() => {
         if (desktopLeaderTimer) {
             try {
@@ -1347,6 +1420,8 @@ module.exports = plugin.defineWindow((ctx) => {
                 if (current && current.id === thisWindowId) leaderStore.Set({ id: "", ts: 0 });
             } catch {}
         }
+        resetDesktopDrag();
+        if (menu && typeof menu.closeDesktop === "function") menu.closeDesktop();
         try {
             if (desktopWindowOpen && Windows) Windows.Close(DESKTOP_WINDOW_ID);
         } catch {}

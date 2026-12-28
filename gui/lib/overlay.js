@@ -180,6 +180,10 @@ function createOverlay(env) {
     const { ui, t } = env;
     const clips = new Map();
 
+    function desktopMode() {
+        return typeof env.desktopWindowMode === "function" && env.desktopWindowMode() === true;
+    }
+
     function previewFile() {
         return (env.catalog && env.catalog.preview) || "assets/preview/idle_breathe.webp";
     }
@@ -231,32 +235,36 @@ function createOverlay(env) {
         const phase = ev.phase;
         const dx = typeof ev.dx === "number" ? ev.dx : 0;
         const dy = typeof ev.dy === "number" ? ev.dy : 0;
-        const desktop = typeof env.desktopWindowMode === "function" && env.desktopWindowMode();
+        const desktop = desktopMode();
         if (phase === "down") {
-            env.drag = { petId, moved: false };
+            env.drag = { petId, moved: false, travel: 0 };
+            if (desktop && typeof env.beginDesktopDrag === "function") env.beginDesktopDrag();
             env.send({ type: "pointer", petId, event: { phase: "drag_down", dx: desktop ? 0 : dx, dy: desktop ? 0 : dy } });
             return;
         }
         if (!env.drag || env.drag.petId !== petId) return;
         if (phase === "move") {
-            if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
             if (desktop) {
-                // Rune reports dx/dy in window-local points relative to the press. As the
-                // aux window moves with the pointer, each event's dx/dy is the remaining
-                // travel beyond the window's current position, so add it directly.
-                if (typeof env.moveDesktopWindow === "function") env.moveDesktopWindow(dx, dy);
+                // Because the aux window follows the pointer, Rune's dx/dy returns to ~0
+                // after each frame move. Track accumulated travel for click suppression and
+                // coalesce window moves once per frame in init.js.
+                env.drag.travel = (env.drag.travel || 0) + Math.abs(dx) + Math.abs(dy);
+                if (env.drag.travel > 4) env.drag.moved = true;
+                if (typeof env.queueDesktopWindowMove === "function") env.queueDesktopWindowMove(dx, dy);
                 env.send({ type: "pointer", petId, event: { phase: "drag_move", dx: 0, dy: 0 } });
             } else {
+                if (Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
                 env.send({ type: "pointer", petId, event: { phase: "drag_move", dx, dy } });
             }
             return;
         }
         if (phase === "up") {
+            if (desktop && Math.abs(dx) + Math.abs(dy) > 4) env.drag.moved = true;
             const moved = env.drag.moved;
             let releaseDx = dx;
             let releaseDy = dy;
             if (desktop) {
-                if (typeof env.moveDesktopWindow === "function") env.moveDesktopWindow(dx, dy);
+                if (typeof env.finishDesktopDrag === "function") env.finishDesktopDrag(dx, dy);
                 releaseDx = 0;
                 releaseDy = 0;
             }
@@ -268,6 +276,36 @@ function createOverlay(env) {
                 event: { phase: "drag_up", dx: releaseDx, dy: releaseDy, cancelled: ev.cancelled === true },
             });
         }
+    }
+
+    function petShadowNode(pet, width, height) {
+        if (desktopMode() || width <= 0 || height <= 0) return null;
+        const x = clamp(pet.x, 0, Math.max(0, width - pet.w));
+        const y = clamp(pet.y, 0, Math.max(0, height - pet.h));
+        return ui.canvas({
+            key: "dspet-pet-shadow-" + pet.id,
+            pin: { left: x + pet.w * 0.18, top: y + pet.h * 0.8 },
+            w: pet.w * 0.64,
+            h: pet.h * 0.16,
+            viewBox: [100, 100],
+            shapes: [
+                {
+                    kind: "circle",
+                    center: [50, 50],
+                    radius: 50,
+                    gradient: {
+                        kind: "radial",
+                        center: [50, 50],
+                        radius: 50,
+                        stops: [
+                            { offset: 0, color: "#00000059" },
+                            { offset: 0.55, color: "#00000033" },
+                            { offset: 1, color: "#00000000" },
+                        ],
+                    },
+                },
+            ],
+        });
     }
 
     function petNode(view, pet, width, height) {
@@ -490,6 +528,7 @@ function createOverlay(env) {
                 border,
                 borderWidth: 1,
                 radius: 12,
+                shadow: desktopMode() ? undefined : "floating",
                 px: padX,
                 py: padY,
             },
@@ -559,6 +598,7 @@ function createOverlay(env) {
                 border: bubbleBorder(bubble.kind),
                 borderWidth: 1,
                 radius: 12,
+                shadow: desktopMode() ? undefined : "floating",
                 pl: dotLead,
                 pr: padX,
                 py: padY,
@@ -629,6 +669,7 @@ function createOverlay(env) {
                 fill: "surface-2",
                 border: "border-base",
                 borderWidth: 1,
+                shadow: desktopMode() ? undefined : "raised",
                 align: "center",
                 justify: "center",
             },
@@ -684,22 +725,38 @@ function createOverlay(env) {
         const mediaKey = pets
             .map((p) => (p.videoId != null ? "v:" + p.videoStatus : "i:" + p.imageStatus))
             .join(",");
-        return view.Memo("dspet-overlay", state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey, () => {
-            const layers = [];
-            for (const pet of pets) {
-                const node = bubbleNode(pet, state, vw, vh);
-                if (node) layers.push(node);
+        const menuVersion = env.menuChanged && typeof env.menuChanged.Version === "function" ? env.menuChanged.Version() : 0;
+        return view.Memo(
+            "dspet-overlay",
+            state.rev + ":" + Math.round(vw) + "x" + Math.round(vh) + ":" + hoverVersion + ":" + dragKey + ":" + mediaKey + ":m" + menuVersion,
+            () => {
+                const layers = [];
+                const desktop = desktopMode();
+                for (const pet of pets) {
+                    const node = bubbleNode(pet, state, vw, vh);
+                    if (node) layers.push(node);
+                }
+                if (!desktop) {
+                    for (const pet of pets) {
+                        const shadow = petShadowNode(pet, vw, vh);
+                        if (shadow) layers.push(shadow);
+                    }
+                }
+                for (const pet of pets) {
+                    layers.push(petNode(view, pet, vw, vh));
+                }
+                const hovered = env.getHovered();
+                if (hovered && state.config.showNameOnHover) {
+                    const pet = pets.find((p) => p.id === hovered);
+                    if (pet) layers.push(nameTag(view, pet, state, vw, vh));
+                }
+                if (typeof env.renderDesktopMenu === "function") {
+                    const menuNode = env.renderDesktopMenu(view, vw, vh);
+                    if (menuNode) layers.push(menuNode);
+                }
+                return ui.box({ key: "dspet-overlay-root", w: "full", h: "full" }, layers);
             }
-            for (const pet of pets) {
-                layers.push(petNode(view, pet, vw, vh));
-            }
-            const hovered = env.getHovered();
-            if (hovered && state.config.showNameOnHover) {
-                const pet = pets.find((p) => p.id === hovered);
-                if (pet) layers.push(nameTag(view, pet, state, vw, vh));
-            }
-            return ui.box({ key: "dspet-overlay-root", w: "full", h: "full" }, layers);
-        });
+        );
     }
 
     return { render };
