@@ -227,7 +227,13 @@ function createSettings(env) {
         const appearance = ui.settingsList({ key: "dspet-list-appearance", title: t("settings.section.appearance") }, appearanceRows);
 
         const behavior = ui.settingsList({ key: "dspet-list-behavior", title: t("settings.section.behavior") }, [
-            switchRow("dspet-auto-roam", "settings.autoRoam.title", "settings.autoRoam.description", "autoRoam"),
+            switchRow(
+                "dspet-auto-roam",
+                "settings.autoRoam.title",
+                cfg.desktopPet ? "settings.autoRoam.desktopPet" : "settings.autoRoam.description",
+                "autoRoam",
+                cfg.desktopPet === true
+            ),
             switchRow("dspet-random-actions", "settings.randomActions.title", "settings.randomActions.description", "randomActions"),
             switchRow("dspet-click-reactions", "settings.clickReactions.title", "settings.clickReactions.description", "clickReactions"),
             switchRow("dspet-bubbles", "settings.bubbles.title", "settings.bubbles.description", "bubbles"),

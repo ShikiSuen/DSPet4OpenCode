@@ -146,7 +146,7 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `corner` | `top-right` | 預設角落：`top-left`／`top-right`／`bottom-left`／`bottom-right` |
 | `marginX` / `marginY` | `28` / `180` | 角落內距（`marginY` 預設避開視窗頂部標題與頁首） |
 | `companions` | `0` | 額外同伴數量（0–3） |
-| `autoRoam` | `false` | 自主漫遊（讓寵物自己在工作區走動；預設關閉） |
+| `autoRoam` | `false` | 自主漫遊（讓寵物自己在工作區走動；預設關閉；使用獨立桌面寵物窗時強制停用） |
 | `randomActions` | `true` | 隨機動作池（小動作／玩耍／吃什麼／時節／文字） |
 | `clickReactions` | `true` | 點擊回應 |
 | `workSync` | `true` | 跟隨 OpenCode 工作階段狀態 |

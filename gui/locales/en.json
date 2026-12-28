@@ -206,6 +206,7 @@
   "settings.section.behavior": "Behavior",
   "settings.autoRoam.title": "Wander around",
   "settings.autoRoam.description": "Let the pet walk to new spots on its own.",
+  "settings.autoRoam.desktopPet": "Let the pet walk to new spots on its own. Disabled while the pet uses its own desktop window.",
   "settings.randomActions.title": "Random actions",
   "settings.randomActions.description": "Play clips from the whale-maid action pools.",
   "settings.clickReactions.title": "React to clicks",

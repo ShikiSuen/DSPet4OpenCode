@@ -206,6 +206,7 @@
   "settings.section.behavior": "行为",
   "settings.autoRoam.title": "自主漫游",
   "settings.autoRoam.description": "让宠物自己在窗口里走来走去。",
+  "settings.autoRoam.desktopPet": "让宠物自己在窗口里走来走去。使用独立桌面宠物窗口时停用。",
   "settings.randomActions.title": "随机动作",
   "settings.randomActions.description": "从鲸鱼娘的动作池随机播动画。",
   "settings.clickReactions.title": "点击回应",

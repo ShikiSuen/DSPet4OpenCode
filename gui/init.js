@@ -73,6 +73,7 @@ module.exports = plugin.defineWindow((ctx) => {
     let workSeq = 0;
     let sessionsPrimed = false;
     let lastSidecarStatus = "";
+    let desktopAutoRoamCleared = false;
     let sidecar = null;
     let ai = null;
     let overlay = null;
@@ -786,8 +787,10 @@ module.exports = plugin.defineWindow((ctx) => {
 
     function applyConfig(patch) {
         if (!state || !patch || typeof patch !== "object") return;
-        send({ type: "patch_config", patch });
-        if (patch.workSync === false) {
+        const normalized =
+            patch.desktopPet === true ? Object.assign({}, patch, { autoRoam: false }) : patch;
+        send({ type: "patch_config", patch: normalized });
+        if (normalized.workSync === false) {
             clearSessionWork();
         }
     }
@@ -993,6 +996,15 @@ module.exports = plugin.defineWindow((ctx) => {
         if (lastSyncedPersona !== cfg.persona && !env.editors.persona.Focused()) {
             env.editors.persona.SetText(cfg.persona || "");
             lastSyncedPersona = cfg.persona;
+        }
+        if (cfg.desktopPet && cfg.autoRoam) {
+            // Robustness for an older engine binary: desktop/singleton mode never roams.
+            if (!desktopAutoRoamCleared) {
+                desktopAutoRoamCleared = true;
+                send({ type: "patch_config", patch: { autoRoam: false } });
+            }
+        } else if (!cfg.autoRoam) {
+            desktopAutoRoamCleared = false;
         }
         if (dialogs) dialogs.onSnapshot(snapshot, prev);
         if (!prev || (prev.config && prev.config.workSync !== cfg.workSync)) {

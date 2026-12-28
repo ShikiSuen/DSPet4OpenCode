@@ -206,6 +206,7 @@
   "settings.section.behavior": "行為",
   "settings.autoRoam.title": "自主漫遊",
   "settings.autoRoam.description": "讓寵物自己在視窗裡走來走去。",
+  "settings.autoRoam.desktopPet": "讓寵物自己在視窗裡走來走去。使用獨立桌面寵物視窗時停用。",
   "settings.randomActions.title": "隨機動作",
   "settings.randomActions.description": "從鯨魚娘的動作池隨機播動畫。",
   "settings.clickReactions.title": "點擊回應",

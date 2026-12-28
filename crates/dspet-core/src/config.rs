@@ -183,6 +183,11 @@ impl Config {
         self.margin_x = clamp_finite(self.margin_x, 0.0, 4000.0, 28.0);
         self.margin_y = clamp_finite(self.margin_y, 0.0, 4000.0, 180.0);
         self.companions = self.companions.min(3);
+        if self.desktop_pet {
+            // The singleton desktop window moves via OS window placement; roaming there is
+            // deliberately disabled (and keeps focus-safe plugin hosts quiet).
+            self.auto_roam = false;
+        }
         self.whisper_interval_min = self.whisper_interval_min.clamp(1, 1440);
         self.chat_memory_rounds = self.chat_memory_rounds.min(30);
         self.throw_power = clamp_finite(self.throw_power, 0.4, 2.0, 1.0);
@@ -286,6 +291,17 @@ mod tests {
         // architecture-dependent default.
         let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
         assert_eq!(legacy.macos_webp, default.macos_webp);
+    }
+
+    #[test]
+    fn desktop_pet_forces_auto_roam_off() {
+        let mut c = Config::default();
+        c.apply_patch(&serde_json::json!({"desktopPet": true, "autoRoam": true}));
+        assert!(c.desktop_pet);
+        assert!(!c.auto_roam);
+        c.apply_patch(&serde_json::json!({"desktopPet": false, "autoRoam": true}));
+        assert!(!c.desktop_pet);
+        assert!(c.auto_roam);
     }
 
     #[test]
