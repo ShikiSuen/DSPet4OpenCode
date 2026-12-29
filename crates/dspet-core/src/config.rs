@@ -142,7 +142,7 @@ impl Default for Config {
             margin_y: 180.0,
             auto_roam: false,
             random_actions: true,
-            click_reactions: true,
+            click_reactions: false,
             work_sync: true,
             chatter_enabled: false,
             whisper_enabled: true,

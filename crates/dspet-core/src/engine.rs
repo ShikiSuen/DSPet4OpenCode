@@ -3485,6 +3485,9 @@ mod tests {
         let mut engine = test_engine();
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
+        let mut cfg = engine.config().clone();
+        cfg.click_reactions = true;
+        engine.handle_command(Command::SetConfig { config: cfg }, now + 10);
         // Let the greeting finish.
         let until = now + 15_000;
         engine.tick(until);
@@ -4169,6 +4172,9 @@ mod tests {
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
         let t = now + 20_000;
+        let mut cfg = engine.config().clone();
+        cfg.click_reactions = true;
+        engine.handle_command(Command::SetConfig { config: cfg }, t);
         engine.tick(t);
         engine.take_outgoing();
         engine.handle_command(
