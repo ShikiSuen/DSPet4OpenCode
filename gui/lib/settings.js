@@ -192,7 +192,6 @@ function createSettings(env) {
                     }),
                 ])
             ),
-            sliderRow("dspet-companions", "settings.companions.title", "settings.companions.description", "companions", 0, 3, 1, false),
         ]);
 
         const hostReduced = App.ReducedMotion();

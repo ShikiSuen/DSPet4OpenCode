@@ -165,7 +165,7 @@ GUI 收到 `open_chat` 開啟聊天窗。
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
       }
     ],
-    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": false, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "allowThrow": false, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
+    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "autoRoam": false, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "allowThrow": false, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
     "todos": [
       { "id": "t-...", "text": "買牛奶", "done": false, "createdAt": 1798398000000, "dueAt": 1798400000000, "completedAt": null, "lastRemindedAt": null }
     ],
@@ -208,7 +208,7 @@ GUI 收到 `open_chat` 開啟聊天窗。
   ```json
   { "config": { /* Config，camelCase，同上 snapshot.config */ }, "position": { "x": 420.5, "y": 310 } }
   ```
-  `position` 為主寵上次拖放/甩出後落定的位置；`reset_position` 會設回 `null`。`companions > 0` 時，同伴位置不持久化，每次啟動以主寵角落為基準排列。
+  `position` 為主寵上次拖放/甩出後落定的位置；`reset_position` 會設回 `null`。
 - **todos.json**：`Todo[]`（欄位同 snapshot.todos，含 `lastRemindedAt`，重啟後不重複提醒已發過的里程碑）。
 - **notes.json**：`Note[]`。
 - **memory.json**：`ChatMessage[]`（最近 400 則；`role` 為 `user`／`assistant`，`source` 為 `ai`／`local` 或 null）。

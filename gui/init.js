@@ -1653,7 +1653,6 @@ module.exports = plugin.defineWindow((ctx) => {
             { id: "dspet-name", title: t("settings.name.title"), keywords: "name rename pet" },
             { id: "dspet-size", title: t("settings.size.title"), keywords: "size scale width big small" },
             { id: "dspet-corner", title: t("settings.corner.title"), keywords: "corner position home" },
-            { id: "dspet-companions", title: t("settings.companions.title"), keywords: "companions clones extra pets" },
             { id: "dspet-work-sync", title: t("settings.workSync.title"), keywords: "work status opencode activity sync" },
             { id: "dspet-ai-chat", title: t("settings.aiChat.title"), keywords: "ai chat model opencode" },
             { id: "dspet-ai-whisper", title: t("settings.aiWhisper.title"), keywords: "ai whisper chatter tokens" },

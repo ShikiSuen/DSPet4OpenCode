@@ -181,8 +181,6 @@
   "settings.corner.topRight": "Top right",
   "settings.corner.bottomLeft": "Bottom left",
   "settings.corner.bottomRight": "Bottom right",
-  "settings.companions.title": "Companions",
-  "settings.companions.description": "Extra whale-maids sharing the window (0–3).",
 
   "settings.section.appearance": "Appearance & motion",
   "settings.reducedMotion.title": "Reduce motion",

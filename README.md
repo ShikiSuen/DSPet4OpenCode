@@ -20,7 +20,7 @@ DSPet 把 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid`（
   - 拖曳 → 彈簧跟手（可切硬拖曳）；放開依指標速度甩出，重力、牆面／地板反彈、地面摩擦、撞擊動畫、飛行傾斜，最後自動回穩。
   - 右鍵 → OpenCode 原生選單：聊天、碎碎念、分類動畫子選單（全部 115 段可點播）、待辦、筆記、睡覺／起床、回到角落、隱藏、設定。
   - 懸停 → 顯示名字與狀態小名牌。
-- **可調外觀與行為**：大小 160–640、四個角落、多開同伴 0–3 隻、自主漫遊、隨機動作、點擊回應、氣泡、拋擲（預設關閉）、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
+- **可調外觀與行為**：大小 160–640、四個角落、自主漫遊、隨機動作、點擊回應、氣泡、拋擲（預設關閉）、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
 - **跟隨 OpenCode 工作狀態**：監聽所有工作階段的 `session.execution.*`、`session.tool.*`、`session.reasoning.*`、`permission.*`、`form.*` 事件，彙整成多 session 狀態；只要任一 session 仍在思考／工作／等待，鯨魚就維持忙碌。狀態氣泡是單一 VStack：每個 row 以粗體顯示 session title，下方以較小字級顯示該 session 的 reasoning 前綴、shell 命令前綴或等待決策的問題前綴，最多顯示最新 4 個 session；超過 4 個進行中 session 時底部顯示總計執行數量。等待權限或回答問題時以半透明橙底白字提示並催促主人盡快決定；成功與錯誤只播一次、氣泡 10 秒後收起。
 - **AI 聊天（透過目前 OpenCode 伺服器）**：雙擊寵物開啟聊天窗；AI 回覆使用目前作用中的 OpenCode 模型，每次請求建立一個隱藏暫存 session、完成後立即刪除，不留下垃圾 session，也不讓上下文無限膨脹。連不上或失敗時自動退回內建台詞，聊天記錄仍完整保存。
 - **AI 碎碎念（可選，預設關閉）**：用模型產生自動碎碎念；預設使用內建台詞以免花 token。
@@ -145,7 +145,6 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `size` | `300` | 顯示寬度（點，160–640；高度依 16:9 比例） |
 | `corner` | `top-right` | 預設角落：`top-left`／`top-right`／`bottom-left`／`bottom-right` |
 | `marginX` / `marginY` | `28` / `180` | 角落內距（`marginY` 預設避開視窗頂部標題與頁首） |
-| `companions` | `0` | 額外同伴數量（0–3） |
 | `autoRoam` | `false` | 自主漫遊（讓寵物自己在工作區走動；預設關閉；使用獨立桌面寵物窗時強制停用） |
 | `randomActions` | `true` | 隨機動作池（小動作／玩耍／吃什麼／時節／文字） |
 | `clickReactions` | `true` | 點擊回應 |
@@ -232,7 +231,7 @@ scripts/install.sh --data-dir "$RUNE_DIRS_ROOT/data/rune-opencode"   # 安裝到
 | --- | --- |
 | DSH Web／Electron 桌面透明小窗／獨立模式 | OpenCode Desktop 視窗內的 `window.overlay` 寵物；可選 `desktopPet` 改用 OpenCode 插件 aux window 的透明置頂桌面寵物（不支援 systray） |
 | 100+ VP9 alpha WebM 動畫（640×360） | macOS：115 段 HEVC-alpha MOV（640×360、24 fps 素材、2× 播放＝48 fps、alpha 保留）以 `ui.video` 播放；其餘平台：同解析度 animated WebP（6 fps 取樣、12 fps 播放＝2×、q30）以 `ui.image` 播放 |
-| 多開、自訂 pet pack | 同伴 0–3 隻（同角色）；不支援外部 pet pack |
+| 多開、自訂 pet pack | 不支援多開（每個視窗一隻）與外部 pet pack |
 | 拖曳彈簧、甩拋、重力反彈、撞擊動畫 | 已實作（Rust）；`ui.frame` 旋轉/縮放做飛行傾斜，無鏡像翻面素材 |
 | 工作狀態六檔＋具體工具文字 | 六檔動畫＋狀態氣泡；思考／執行 shell 命令時各自顯示 reasoning／命令前約 100 字，等待確認時橙底白字顯示問題前約 100 字並催促決策 |
 | 點擊／雙擊／右鍵／懸停 | 已實作；雙擊開聊天、右鍵用 OpenCode 原生選單 |

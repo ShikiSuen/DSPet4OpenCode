@@ -181,8 +181,6 @@
   "settings.corner.topRight": "右上",
   "settings.corner.bottomLeft": "左下",
   "settings.corner.bottomRight": "右下",
-  "settings.companions.title": "同伴數量",
-  "settings.companions.description": "一起住在視窗裡的額外鯨魚娘（0–3）。",
 
   "settings.section.appearance": "外觀與動態",
   "settings.reducedMotion.title": "減少動態效果",

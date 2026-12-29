@@ -489,57 +489,32 @@ impl Engine {
         (round2(x), round2(y))
     }
 
-    fn home_for(&self, index: usize, w: f64, h: f64) -> (f64, f64) {
+    fn home_for(&self, w: f64, h: f64) -> (f64, f64) {
         let width = self.view_width();
         let height = self.view_height();
         let mx = self.config.margin_x;
         let my = self.config.margin_y;
-        let corner = self.config.corner;
-        let (base_x, base_y) = match corner {
+        let (x, y) = match self.config.corner {
             Corner::TopLeft => (mx, my),
             Corner::TopRight => (width - w - mx, my),
             Corner::BottomLeft => (mx, height - h - my),
             Corner::BottomRight => (width - w - mx, height - h - my),
         };
-        let i = index as f64;
-        let (x, y) = if index == 0 {
-            (base_x, base_y)
-        } else {
-            let dx = i * (w * 0.55);
-            let dy = i * (h * 0.24);
-            match corner {
-                Corner::TopLeft => (base_x + dx, base_y + dy),
-                Corner::TopRight => (base_x - dx, base_y + dy),
-                Corner::BottomLeft => (base_x + dx, base_y - dy),
-                Corner::BottomRight => (base_x - dx, base_y - dy),
-            }
-        };
         self.clamp_xy(x, y, w, h)
     }
 
     fn sync_pets(&mut self, now: u64, initial: bool) {
-        let desired = 1usize + self.config.companions as usize;
         let (w, h) = self.pet_wh();
-        // Remove extra companions first.
-        if self.pets.len() > desired {
-            self.pets.truncate(desired);
-        }
-        // Create missing companions.
-        while self.pets.len() < desired {
-            let index = self.pets.len();
-            let (hx, hy) = self.home_for(index, w, h);
-            let name = self.pet_name(index);
+        self.pets.truncate(1);
+        if self.pets.is_empty() {
+            let (hx, hy) = self.home_for(w, h);
             let idle = self.catalog.idle().to_owned();
             let duration = self.anim_duration_ms(&idle).unwrap_or(1000);
             let next_decision = now + self.rng.range_f64(20_000.0, 44_000.0) as u64;
             self.pets.push(Pet {
-                id: if index == 0 {
-                    "main".to_owned()
-                } else {
-                    format!("buddy-{}", index + 1)
-                },
-                name,
-                primary: index == 0,
+                id: "main".to_owned(),
+                name: self.config.name.clone(),
+                primary: true,
                 x: hx,
                 y: hy,
                 w,
@@ -558,46 +533,33 @@ impl Engine {
                 next_sleep_talk_at: now + self.rng.range_f64(35_000.0, 70_000.0) as u64,
                 last_click_at: 0,
                 last_anim: Some(idle),
-                z: index as u64,
+                z: 0,
                 impact_until: 0,
                 impact_cooldown_until: 0,
             });
-            self.max_z = self.max_z.max(index as u64);
         }
-        // Update names, sizes and (for an initial build) positions.
-        for index in 0..self.pets.len() {
-            let name = self.pet_name(index);
-            let (hx, hy) = self.home_for(index, w, h);
-            let saved = if index == 0 && initial {
-                self.saved_position.as_ref().map(|p| (p.x, p.y))
-            } else {
-                None
-            };
-            let (x, y) = if initial {
-                self.clamp_xy(
-                    saved.unwrap_or((hx, hy)).0,
-                    saved.unwrap_or((hx, hy)).1,
-                    w,
-                    h,
-                )
-            } else {
-                self.clamp_xy(self.pets[index].x, self.pets[index].y, w, h)
-            };
-            let pet = &mut self.pets[index];
-            pet.name = name;
-            pet.w = w;
-            pet.h = h;
-            pet.x = x;
-            pet.y = y;
-        }
-    }
-
-    fn pet_name(&self, index: usize) -> String {
-        if index == 0 {
-            self.config.name.clone()
+        let (hx, hy) = self.home_for(w, h);
+        let saved = if initial {
+            self.saved_position.as_ref().map(|p| (p.x, p.y))
         } else {
-            format!("{} · {}", self.config.name, index + 1)
-        }
+            None
+        };
+        let (x, y) = if initial {
+            self.clamp_xy(
+                saved.unwrap_or((hx, hy)).0,
+                saved.unwrap_or((hx, hy)).1,
+                w,
+                h,
+            )
+        } else {
+            self.clamp_xy(self.pets[0].x, self.pets[0].y, w, h)
+        };
+        let pet = &mut self.pets[0];
+        pet.name = self.config.name.clone();
+        pet.w = w;
+        pet.h = h;
+        pet.x = x;
+        pet.y = y;
     }
 
     fn whisper_interval_ms(&self) -> u64 {
@@ -619,7 +581,7 @@ impl Engine {
         let (w, h) = self.pet_wh();
         let count = self.pets.len();
         for index in 0..count {
-            let (hx, hy) = self.home_for(index, w, h);
+            let (hx, hy) = self.home_for(w, h);
             let block = matches!(
                 self.pets[index].mode,
                 Mode::Dragging { .. } | Mode::Thrown { .. }
@@ -664,7 +626,7 @@ impl Engine {
             let old_corner_home = {
                 self.width = old_w;
                 self.height = old_h;
-                let ho = self.home_for(index, w, h);
+                let ho = self.home_for(w, h);
                 self.width = old_w_saved;
                 self.height = old_h_saved;
                 ho
@@ -673,7 +635,7 @@ impl Engine {
             let near_home =
                 (ox - old_corner_home.0).abs() < 48.0 && (oy - old_corner_home.1).abs() < 48.0;
             let (nx, ny) = if near_home {
-                self.home_for(index, w, h)
+                self.home_for(w, h)
             } else {
                 self.clamp_xy(ox, oy, w, h)
             };
@@ -4613,7 +4575,7 @@ mod tests {
     }
 
     #[test]
-    fn config_changes_resize_and_add_companions() {
+    fn config_changes_resize_and_reposition_single_pet() {
         let mut engine = test_engine();
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
@@ -4622,25 +4584,17 @@ mod tests {
         engine.take_outgoing();
         let mut cfg = engine.config().clone();
         cfg.size = 240.0;
-        cfg.companions = 2;
         cfg.corner = Corner::BottomLeft;
         cfg.margin_x = 30.0;
         cfg.margin_y = 40.0;
         engine.handle_command(Command::SetConfig { config: cfg }, t);
         engine.tick(t);
         let snap = engine.snapshot();
-        assert_eq!(snap.pets.len(), 3);
+        assert_eq!(snap.pets.len(), 1);
         assert_eq!(snap.pets[0].w, 240.0);
         assert_eq!(snap.pets[0].x, 30.0);
         assert_eq!(snap.pets[0].y, 900.0 - snap.pets[0].h - 40.0);
-        assert_eq!(snap.pets[1].id, "buddy-2");
-        assert_eq!(snap.pets[2].id, "buddy-3");
-        assert!(snap.pets[1].name.contains('2'));
-        // Back to one companion.
-        let mut cfg = snap.config.clone();
-        cfg.companions = 1;
-        engine.handle_command(Command::SetConfig { config: cfg }, t + 10);
-        assert_eq!(engine.pet_count(), 2);
+        assert_eq!(engine.pet_count(), 1);
     }
 
     #[test]
@@ -4880,7 +4834,6 @@ mod tests {
         let t = now + 1000;
         let mut cfg = engine.config().clone();
         cfg.name = "Mochi".into();
-        cfg.companions = 1;
         cfg.corner = Corner::BottomRight;
         cfg.ai_chat = false;
         cfg.margin_x = 40.0;
@@ -4914,9 +4867,8 @@ mod tests {
         let reopened = Engine::open(Catalog::embedded().clone(), Store::new(&dir), None, 12);
         let snap = reopened.snapshot();
         assert_eq!(snap.config.name, "Mochi");
-        assert_eq!(snap.config.companions, 1);
         assert_eq!(snap.config.corner, Corner::BottomRight);
-        assert_eq!(snap.pets.len(), 2);
+        assert_eq!(snap.pets.len(), 1);
         assert_eq!(snap.todos.len(), 1);
         assert_eq!(snap.todos[0].text, "persist me");
         assert_eq!(snap.notes.len(), 1);

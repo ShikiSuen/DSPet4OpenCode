@@ -181,8 +181,6 @@
   "settings.corner.topRight": "右上",
   "settings.corner.bottomLeft": "左下",
   "settings.corner.bottomRight": "右下",
-  "settings.companions.title": "同伴数量",
-  "settings.companions.description": "一起住在窗口里的额外鲸鱼娘（0–3）。",
 
   "settings.section.appearance": "外观与动态",
   "settings.reducedMotion.title": "减少动态效果",

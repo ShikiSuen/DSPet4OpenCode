@@ -61,8 +61,6 @@ pub struct Config {
     pub corner: Corner,
     pub margin_x: f64,
     pub margin_y: f64,
-    /// Extra pets besides the main one (0..=3).
-    pub companions: u32,
     /// Let the pet wander around the window on its own.
     pub auto_roam: bool,
     /// Let the pet play random clips from the dsh-pet action pools.
@@ -139,7 +137,6 @@ impl Default for Config {
             corner: Corner::TopRight,
             margin_x: 28.0,
             margin_y: 180.0,
-            companions: 0,
             auto_roam: false,
             random_actions: true,
             click_reactions: true,
@@ -185,7 +182,6 @@ impl Config {
         };
         self.margin_x = clamp_finite(self.margin_x, 0.0, 4000.0, 28.0);
         self.margin_y = clamp_finite(self.margin_y, 0.0, 4000.0, 180.0);
-        self.companions = self.companions.min(3);
         if self.desktop_pet {
             // The singleton desktop window moves via OS window placement; roaming there is
             // deliberately disabled (and keeps focus-safe plugin hosts quiet).
@@ -276,7 +272,6 @@ mod tests {
     fn sanitize_clamps_bad_values() {
         let mut c = Config {
             size: 9999.0,
-            companions: 99,
             whisper_interval_min: 0,
             throw_power: 50.0,
             margin_x: f64::NAN,
@@ -285,7 +280,6 @@ mod tests {
         };
         assert!(c.sanitize());
         assert_eq!(c.size, 720.0);
-        assert_eq!(c.companions, 3);
         assert_eq!(c.whisper_interval_min, 1);
         assert_eq!(c.throw_power, 2.0);
         assert_eq!(c.margin_x, 28.0);
