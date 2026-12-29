@@ -69,6 +69,9 @@ pub struct Config {
     pub click_reactions: bool,
     /// Follow OpenCode session activity with work-status clips and bubbles.
     pub work_sync: bool,
+    /// Ambient non-work messages: greetings, action lines, sleep talk and automatic
+    /// whispers. Off by default; work status, reminders and direct interactions stay on.
+    pub chatter_enabled: bool,
     /// Periodic idle chatter (local lines, or AI when `ai_whisper` is on).
     pub whisper_enabled: bool,
     /// Minutes between automatic whispers (1..=1440).
@@ -141,6 +144,7 @@ impl Default for Config {
             random_actions: true,
             click_reactions: true,
             work_sync: true,
+            chatter_enabled: false,
             whisper_enabled: true,
             whisper_interval_min: 4,
             ai_chat: true,
@@ -254,6 +258,7 @@ mod tests {
         assert_eq!(c.corner, Corner::TopRight);
         assert!(!c.auto_roam);
         assert!(!c.allow_throw);
+        assert!(!c.chatter_enabled);
         assert!(c.visible);
     }
 
@@ -266,6 +271,17 @@ mod tests {
         assert!(c.allow_throw);
         c.apply_patch(&serde_json::json!({"allowThrow": false}));
         assert!(!c.allow_throw);
+    }
+
+    #[test]
+    fn chatter_defaults_off_and_can_be_enabled() {
+        let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
+        assert!(!legacy.chatter_enabled);
+        let mut c = Config::default();
+        c.apply_patch(&serde_json::json!({"chatterEnabled": true}));
+        assert!(c.chatter_enabled);
+        c.apply_patch(&serde_json::json!({"chatterEnabled": false}));
+        assert!(!c.chatter_enabled);
     }
 
     #[test]

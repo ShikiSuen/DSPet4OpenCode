@@ -1235,10 +1235,15 @@ impl Engine {
     }
 
     fn greet_single(&mut self, idx: usize, now: u64) {
-        let line = content::greeting_line(self.lang, &mut self.rng);
         let pool = self.catalog.pools.clicks.clone();
         let anim = self.pick_anim(&pool, "click_wave");
-        self.play_clip_with_bubble(idx, &anim, After::Idle, Some(("speech", line, 5500)), now);
+        let bubble = if self.config.chatter_enabled {
+            let line = content::greeting_line(self.lang, &mut self.rng);
+            Some(("speech", line, 5500))
+        } else {
+            None
+        };
+        self.play_clip_with_bubble(idx, &anim, After::Idle, bubble, now);
     }
 
     // ---------------------------------------------------------------------
@@ -2266,8 +2271,10 @@ impl Engine {
             After::Idle
         };
         self.play_transient(idx, &anim, after, now);
-        if let Some(line) = content::action_bubble(self.lang, &cat.id, &mut self.rng) {
-            self.set_bubble(idx, "speech", &line, Some(3600), false, now);
+        if self.config.chatter_enabled {
+            if let Some(line) = content::action_bubble(self.lang, &cat.id, &mut self.rng) {
+                self.set_bubble(idx, "speech", &line, Some(3600), false, now);
+            }
         }
         self.dirty = true;
     }
@@ -2366,8 +2373,10 @@ impl Engine {
                 }
                 let anim = pool[self.rng.below(pool.len())].clone();
                 self.play_transient(idx, &anim, After::Idle, now);
-                if let Some(line) = content::action_bubble(self.lang, &cat.id, &mut self.rng) {
-                    self.set_bubble(idx, "speech", &line, Some(3600), false, now);
+                if self.config.chatter_enabled {
+                    if let Some(line) = content::action_bubble(self.lang, &cat.id, &mut self.rng) {
+                        self.set_bubble(idx, "speech", &line, Some(3600), false, now);
+                    }
                 }
                 return;
             }
@@ -3043,7 +3052,10 @@ impl Engine {
             self.dirty = true;
         }
         // Periodic whispers take precedence over a random-action decision.
-        if self.config.whisper_enabled && self.pets[idx].next_whisper_at <= now {
+        if self.config.chatter_enabled
+            && self.config.whisper_enabled
+            && self.pets[idx].next_whisper_at <= now
+        {
             match self.pets[idx].mode {
                 Mode::Idle => {
                     self.pets[idx].next_whisper_at = now + self.whisper_interval_ms();
@@ -3088,7 +3100,8 @@ impl Engine {
                 }
             }
             Mode::SleepLoop => {
-                if self.config.sleep_talk
+                if self.config.chatter_enabled
+                    && self.config.sleep_talk
                     && self.config.bubbles
                     && now >= self.pets[idx].next_sleep_talk_at
                 {
@@ -3149,7 +3162,8 @@ impl Engine {
                 Mode::Acting { .. } | Mode::SleepStart | Mode::SleepWake => add(pet.anim_end()),
                 Mode::Idle => add(pet.next_decision_at),
                 Mode::SleepLoop => {
-                    if self.config.sleep_talk && self.config.bubbles {
+                    if self.config.chatter_enabled && self.config.sleep_talk && self.config.bubbles
+                    {
                         add(pet.next_sleep_talk_at);
                     }
                 }
@@ -3162,7 +3176,7 @@ impl Engine {
                     }
                 }
             }
-            if self.config.whisper_enabled {
+            if self.config.chatter_enabled && self.config.whisper_enabled {
                 add(pet.next_whisper_at.max(now + 1));
             }
         }
@@ -3461,7 +3475,7 @@ mod tests {
         let pet = &snap.pets[0];
         assert_eq!(pet.x, 1400.0 - 300.0 - 28.0);
         assert_eq!(pet.behavior, "acting");
-        assert!(pet.bubble.is_some(), "greeting bubble");
+        assert!(pet.bubble.is_none(), "chatter is off by default");
         assert!(pet.file.starts_with("assets/anim/"));
         assert_eq!(snap.lang, "en");
     }
@@ -4283,6 +4297,9 @@ mod tests {
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
         let t = now + 20_000;
+        let mut cfg = engine.config().clone();
+        cfg.chatter_enabled = true;
+        engine.handle_command(Command::SetConfig { config: cfg }, t);
         engine.tick(t);
         engine.take_outgoing();
         // Wait for auto whisper while idle (default interval 4 min).
@@ -4307,6 +4324,23 @@ mod tests {
         assert!(snap.pets[0].sleeping);
         assert_eq!(snap.pets[0].anim, "sleep_loop");
         assert!(snap.pets[0].bubble.is_some());
+    }
+
+    #[test]
+    fn chatter_disabled_suppresses_auto_messages() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        let mut cfg = engine.config().clone();
+        cfg.random_actions = false;
+        engine.handle_command(Command::SetConfig { config: cfg }, t);
+        engine.tick(t);
+        engine.take_outgoing();
+        engine.tick(t + 4 * 60_000 + 100);
+        let snap = engine.snapshot();
+        assert!(snap.pets[0].bubble.is_none());
+        assert!(!snap.pets[0].anim.starts_with("whisper_"));
     }
 
     #[test]
@@ -4726,6 +4760,7 @@ mod tests {
         let mut cfg = engine.config().clone();
         cfg.ai_whisper = true;
         cfg.whisper_enabled = true;
+        cfg.chatter_enabled = true;
         cfg.whisper_interval_min = 1;
         cfg.random_actions = false;
         cfg.auto_roam = false;

@@ -64,7 +64,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 
 `engine.rs` 的 `Mode`：
 
-- `Idle`：播放待機循環；`next_decision_at` 到期時依權重抽：待機、轉向（東張西望）、移動、隨機分類動作（小動作 20／玩耍 20／吃什麼 16／時節 14／文字 10）。`randomActions`／`autoRoam` 關閉時只待機；`autoRoam` 預設關閉；`desktopPet=true` 時 `Config::sanitize` 強制關閉（singleton 桌面模式不走漫遊）。
+- `Idle`：播放待機循環；`next_decision_at` 到期時依權重抽：待機、轉向（東張西望）、移動、隨機分類動作（小動作 20／玩耍 20／吃什麼 16／時節 14／文字 10）。`randomActions`／`autoRoam` 關閉時只待機；`autoRoam` 預設關閉；`desktopPet=true` 時 `Config::sanitize` 強制關閉（singleton 桌面模式不走漫遊）。`chatterEnabled` 預設關閉，統一控制與工作無關的環境訊息（招呼、隨機動作台詞、夢話、自動碎碎念）；工作狀態、待辦提醒與主動互動（點擊回應、手動碎碎念）不受影響。
 - `Acting { after }`：播放一次性動畫（點擊、分類動作、碎碎念、工作成功／錯誤、醒來…）。`after = Idle` 回到待機；`Resume` 在結束時呼叫 `resume_after_transient`：若工作階段仍在進行就回到工作循環，否則待機。這讓「工作時被點一下」在回應後自動回到工作動畫。
 - `Moving`：在动画 lead／tail 秒內原地不動，中間以 smoothstep 移動到目標；依實際 size／462 縮放距離。
 - `Dragging`：以 `SPRING_K = 300`、`SPRING_C = 28` 的過阻尼彈簧追指標目標（最多 4 個子步，每步 ≤20 ms），或 `rigidDrag`／`reducedMotion` 時直接貼齊；同時保留最近 240 ms 的指標樣本供甩出速度計算。

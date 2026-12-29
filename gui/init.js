@@ -1654,6 +1654,7 @@ module.exports = plugin.defineWindow((ctx) => {
             { id: "dspet-size", title: t("settings.size.title"), keywords: "size scale width big small" },
             { id: "dspet-corner", title: t("settings.corner.title"), keywords: "corner position home" },
             { id: "dspet-work-sync", title: t("settings.workSync.title"), keywords: "work status opencode activity sync" },
+            { id: "dspet-chatter-enabled", title: t("settings.chatterEnabled.title"), keywords: "chatter greeting action line sleep talk whisper non-work" },
             { id: "dspet-ai-chat", title: t("settings.aiChat.title"), keywords: "ai chat model opencode" },
             { id: "dspet-ai-whisper", title: t("settings.aiWhisper.title"), keywords: "ai whisper chatter tokens" },
             { id: "dspet-reminders-enabled", title: t("settings.remindersEnabled.title"), keywords: "todo reminders due" },

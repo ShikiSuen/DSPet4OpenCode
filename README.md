@@ -151,13 +151,14 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `workSync` | `true` | 跟隨 OpenCode 工作階段狀態 |
 | `macosWebp` | `true`（macOS） | macOS 使用 WebP 素材；目前 OpenCode 的 macOS 影片播放器不保留 HEVC alpha，MOV 會變黑底，因此預設開啟 WebP。其他平台固定使用 WebP |
 | `macosMov2x` | `true` | macOS MOV 以 2×（48 fps 等效）播放；關閉後 MOV 以 1× 播放（引擎動畫計時同步還原）。僅影響 MOV，WebP fallback 不受影響 |
-| `whisperEnabled` | `true` | 自動碎碎念 |
+| `chatterEnabled` | `false` | 非工作相關訊息（招呼、隨機動作台詞、夢話與自動碎碎念的總開關；預設關閉） |
+| `whisperEnabled` | `true` | 自動碎碎念（另需開啟 `chatterEnabled`） |
 | `whisperIntervalMin` | `4` | 自動碎碎念間隔（1–60 分鐘） |
 | `aiChat` | `true` | 寵物聊天使用 OpenCode 模型（失敗退回內建回覆） |
 | `aiWhisper` | `false` | 自動碎碎念使用模型（會消耗 token） |
 | `chatMemoryRounds` | `8` | 每次 AI 聊天附帶的最近對話輪數（0–20） |
 | `remindersEnabled` | `true` | 待辦提醒 |
-| `sleepTalk` | `true` | 睡覺說夢話 |
+| `sleepTalk` | `true` | 睡覺說夢話（另需開啟 `chatterEnabled`） |
 | `bubbles` | `true` | 顯示氣泡 |
 | `reducedMotion` | `false` | 減少動態效果（跟隨系統或手動開啟；開啟時不漫遊、不飛行傾斜、拖曳立即跟手） |
 | `language` | `auto` | `auto`／`en`／`zh-Hant`／`zh-Hans` |

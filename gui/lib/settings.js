@@ -236,18 +236,19 @@ function createSettings(env) {
             ),
             switchRow("dspet-random-actions", "settings.randomActions.title", "settings.randomActions.description", "randomActions"),
             switchRow("dspet-click-reactions", "settings.clickReactions.title", "settings.clickReactions.description", "clickReactions"),
+            switchRow("dspet-chatter-enabled", "settings.chatterEnabled.title", "settings.chatterEnabled.description", "chatterEnabled"),
             switchRow("dspet-bubbles", "settings.bubbles.title", "settings.bubbles.description", "bubbles"),
             switchRow("dspet-work-sync", "settings.workSync.title", "settings.workSync.description", "workSync"),
         ]);
 
         const ai = [
             ui.settingsList({ key: "dspet-list-ai", title: t("settings.section.ai") }, [
-                switchRow("dspet-whisper-enabled", "settings.whisperEnabled.title", "settings.whisperEnabled.description", "whisperEnabled"),
+                switchRow("dspet-whisper-enabled", "settings.whisperEnabled.title", "settings.whisperEnabled.description", "whisperEnabled", cfg.chatterEnabled !== true),
                 sliderRow("dspet-whisper-interval", "settings.whisperInterval.title", "settings.whisperInterval.description", "whisperIntervalMin", 1, 60, 1, false),
                 switchRow("dspet-ai-chat", "settings.aiChat.title", "settings.aiChat.description", "aiChat"),
-                switchRow("dspet-ai-whisper", "settings.aiWhisper.title", "settings.aiWhisper.description", "aiWhisper"),
+                switchRow("dspet-ai-whisper", "settings.aiWhisper.title", "settings.aiWhisper.description", "aiWhisper", cfg.chatterEnabled !== true),
                 sliderRow("dspet-memory-rounds", "settings.memoryRounds.title", "settings.memoryRounds.description", "chatMemoryRounds", 0, 20, 1, false),
-                switchRow("dspet-sleep-talk", "settings.sleepTalk.title", "settings.sleepTalk.description", "sleepTalk"),
+                switchRow("dspet-sleep-talk", "settings.sleepTalk.title", "settings.sleepTalk.description", "sleepTalk", cfg.chatterEnabled !== true),
             ]),
             ui.settingsList({ key: "dspet-list-persona", title: t("settings.persona.title") }, [
                 ui.col({ key: "dspet-persona-block", px: 16, py: 14, gap: 8, w: "full" }, [
