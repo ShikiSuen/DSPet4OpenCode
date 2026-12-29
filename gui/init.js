@@ -70,8 +70,9 @@ module.exports = plugin.defineWindow((ctx) => {
     let lastSyncedName = null;
     let lastSyncedPersona = null;
     const sessionStates = new Map();
+    const serverEventSubs = [];
     let workSeq = 0;
-    let sessionsPrimed = false;
+    let lastWorkReconcileAt = 0;
     let lastSidecarStatus = "";
     let desktopAutoRoamCleared = false;
     let sidecar = null;
@@ -893,6 +894,12 @@ module.exports = plugin.defineWindow((ctx) => {
     function suspendDesktopWindowForShow() {
         if (!desktopWindowOpen || !Windows) return false;
         desktopSuspendedForShow = true;
+        for (const sub of serverEventSubs) {
+            try {
+                if (sub.connection) sub.connection.Disconnect();
+            } catch {}
+        }
+        serverEventSubs.length = 0;
         resetDesktopDrag();
         if (menu && typeof menu.closeDesktop === "function") menu.closeDesktop();
         try {
@@ -1024,12 +1031,20 @@ module.exports = plugin.defineWindow((ctx) => {
             desktopAutoRoamCleared = false;
         }
         if (dialogs) dialogs.onSnapshot(snapshot, prev);
+        const resubscribed = ensureServerEventSubscriptions();
         if (!prev || (prev.config && prev.config.workSync !== cfg.workSync)) {
             if (!cfg.workSync) {
                 clearSessionWork();
             } else {
-                primeSessions();
                 syncAllSessions(true);
+            }
+        } else if (resubscribed) {
+            syncAllSessions(false);
+        } else {
+            const nowMs = Date.now();
+            if (!desktopDragging && nowMs - lastWorkReconcileAt >= 4000) {
+                lastWorkReconcileAt = nowMs;
+                syncAllSessions(false);
             }
         }
         syncDesktopWindow();
@@ -1289,7 +1304,6 @@ module.exports = plugin.defineWindow((ctx) => {
             }
         }
         sessionStates.clear();
-        sessionsPrimed = false;
     }
 
     function sessionListAll() {
@@ -1300,37 +1314,98 @@ module.exports = plugin.defineWindow((ctx) => {
         }
     }
 
-    function primeSessions() {
-        if (sessionsPrimed) return;
-        sessionsPrimed = true;
-        for (const session of sessionListAll()) {
-            if (!session || !session.id) continue;
-            if (session.parentId) continue;
-            const serverId = session.serverId || "local";
-            if (!shouldTrackSession(serverId, session.id)) continue;
-            ensureSession(serverId, session.id, session.title);
+    function sessionStatusActive(status) {
+        return (
+            status === "thinking" ||
+            status === "working" ||
+            status === "organizing" ||
+            status === "waiting"
+        );
+    }
+
+    // Fallback driven by the host's Sessions service instead of Server.OnEvent. In singleton
+    // mode the server-event subscription can detach or miss an execution start; applying the
+    // current `busy`/`status` here keeps the pet from staying idle forever.
+    function applySessionPresence(session) {
+        if (!session || !session.id || !state || !workSyncOn()) return;
+        const serverId = session.serverId || "local";
+        if (session.parentId) return;
+        if (!shouldTrackSession(serverId, session.id)) return;
+        const entry = ensureSession(serverId, session.id, session.title);
+        if (typeof session.title === "string" && session.title.trim()) {
+            entry.title = session.title.trim();
+        }
+        const waiting =
+            session.status === "waiting-permission" || session.status === "waiting-question";
+        if (waiting) {
+            if (entry.status !== "waiting") sendSessionWork(entry, "waiting");
+            return;
+        }
+        if (session.busy) {
+            if (entry.status === "waiting" || !sessionStatusActive(entry.status)) {
+                sendSessionWork(entry, "thinking");
+            }
+            return;
+        }
+        if (sessionStatusActive(entry.status)) {
+            // The execution lifecycle events normally settle these; settle here when this
+            // window missed the stream so the pet returns to idle.
+            sendSessionWork(entry, "idle");
         }
     }
 
     function syncAllSessions(force) {
         if (!state || !workSyncOn()) return;
-        primeSessions();
         for (const session of sessionListAll()) {
             if (!session || !session.id) continue;
             if (session.parentId) continue;
             const serverId = session.serverId || "local";
             if (!shouldTrackSession(serverId, session.id)) continue;
             const entry = ensureSession(serverId, session.id, session.title);
-            const waiting = session.status === "waiting-permission" || session.status === "waiting-question";
-            if (waiting && !entry.status.includes("waiting")) {
-                entry.status = "waiting";
-                sendSessionWork(entry, "waiting", force);
-            } else if (session.busy && entry.status === "idle") {
-                sendSessionWork(entry, waiting ? "waiting" : "thinking", force);
-            } else if (force) {
+            applySessionPresence(session);
+            if (force && entry.status !== "idle") {
                 sendSessionWork(entry, entry.status, true);
             }
         }
+    }
+
+    function bindServerEvent(sub) {
+        try {
+            if (sub.connection && sub.connection.Connected !== false) return true;
+            if (sub.connection) {
+                try {
+                    sub.connection.Disconnect();
+                } catch {}
+                sub.connection = null;
+            }
+            sub.signal = Server.OnEvent(sub.prefix, { allServers: true });
+            sub.connection = sub.signal.Connect(sub.handler);
+            return true;
+        } catch (err) {
+            Console.Warn("DSPet event subscription failed:", sub.prefix, String(err));
+            return false;
+        }
+    }
+
+    function connectServerEvent(prefix, handler) {
+        const sub = { prefix, handler, signal: null, connection: null };
+        serverEventSubs.push(sub);
+        bindServerEvent(sub);
+        return sub;
+    }
+
+    function ensureServerEventSubscriptions() {
+        let restored = false;
+        for (const sub of serverEventSubs) {
+            let connected = false;
+            try {
+                connected = !!(sub.connection && sub.connection.Connected !== false);
+            } catch {
+                connected = false;
+            }
+            if (!connected && bindServerEvent(sub)) restored = true;
+        }
+        return restored;
     }
 
     function sessionFromEvent(event) {
@@ -1752,45 +1827,30 @@ module.exports = plugin.defineWindow((ctx) => {
     });
     App.VisibilityChanged.Connect((visible) => {
         send({ type: "visibility", visible: visible === true, focused: visible === true ? undefined : false });
+        if (visible === true) {
+            ensureServerEventSubscriptions();
+            syncAllSessions(false);
+        }
     });
     App.ReducedMotionChanged.Connect((reduced) => {
         send({ type: "patch_config", patch: { reducedMotion: reduced === true } });
     });
 
     Sessions.Changed.Connect((session) => {
-        if (!session || !session.id) return;
-        const serverId = session.serverId || "local";
-        if (session.parentId) return;
-        if (!shouldTrackSession(serverId, session.id)) return;
-        const key = sessionKey(serverId, session.id);
-        const entry = sessionStates.get(key);
-        if (entry) {
-            if (typeof session.title === "string" && session.title.trim()) entry.title = session.title.trim();
-            if (workSyncOn()) {
-                const waiting = session.status === "waiting-permission" || session.status === "waiting-question";
-                if (waiting && entry.status !== "waiting") {
-                    sendSessionWork(entry, "waiting");
-                } else if (session.busy && entry.status === "idle") {
-                    sendSessionWork(entry, waiting ? "waiting" : "thinking");
-                } else if (!session.busy && (entry.status === "thinking" || entry.status === "working" || entry.status === "organizing" || entry.status === "waiting")) {
-                    // The execution lifecycle events normally settle these; keep a safety net for
-                    // sessions that finished while this window missed the stream.
-                } else {
-                    sendSessionWork(entry, entry.status);
-                }
-            }
-        }
+        ensureServerEventSubscriptions();
+        applySessionPresence(session);
     });
 
-    Server.OnEvent("session.execution.", { allServers: true }).Connect(onSessionEvent);
-    Server.OnEvent("session.tool.", { allServers: true }).Connect(onSessionEvent);
-    Server.OnEvent("session.reasoning.", { allServers: true }).Connect(onSessionEvent);
-    Server.OnEvent("permission.", { allServers: true }).Connect(onPermissionEvent);
-    Server.OnEvent("form.", { allServers: true }).Connect(onFormEvent);
+    connectServerEvent("session.execution.", onSessionEvent);
+    connectServerEvent("session.tool.", onSessionEvent);
+    connectServerEvent("session.reasoning.", onSessionEvent);
+    connectServerEvent("permission.", onPermissionEvent);
+    connectServerEvent("form.", onFormEvent);
 
     if (Windows && Windows.Changed && typeof Windows.Changed.Connect === "function") {
         Windows.Changed.Connect((id) => {
             if (id !== DESKTOP_WINDOW_ID || !desktopWindowOpen) return;
+            ensureServerEventSubscriptions();
             const focused = desktopWindowFocused();
             if (focused) {
                 const pet = state && Array.isArray(state.pets) ? state.pets[0] : null;
