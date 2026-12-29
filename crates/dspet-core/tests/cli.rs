@@ -39,7 +39,7 @@ fn serve_handshakes_and_answers_pointer_commands() {
         "tzOffsetMin": 0,
         "window": { "width": 1200, "height": 800, "scale": 1 },
         "reducedMotion": false,
-        "options": {}
+        "options": { "clickReactions": true }
     });
     writeln!(stdin, "{hello}").unwrap();
     stdin.flush().unwrap();
