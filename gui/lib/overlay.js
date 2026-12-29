@@ -543,39 +543,34 @@ function createOverlay(env) {
                   });
         // The host's onDrag handler only runs on standard nodes such as ui.box (ui.frame
         // drops it), while onContextMenu exists only on ui.frame. Nest them: the outer
-        // frame handles right-clicks and transforms, the inner boxes handle press/drag/hover.
-        // In the transparent desktop window, only the sprite's alpha silhouette cells are
-        // interactive so clicks over transparent pixels reach the windows underneath.
+        // frame handles right-clicks and transforms, the inner silhouette boxes handle
+        // press/drag/hover. In both the desktop window and the in-window overlay, only the
+        // sprite's alpha silhouette cells are interactive so transparent pixels do not
+        // intercept clicks meant for other UI or windows underneath.
         const children = [];
-        if (desktop) {
-            children.push(ui.box({ key: "dspet-clip-box-" + pet.id, w: "full", h: "full" }, [media]));
-            const rects = petHitRects(
-                pet,
-                hitAnim,
-                env.catalog && env.catalog.animations ? env.catalog.animations : null
-            );
-            rects.forEach((rect, index) => {
-                children.push(
-                    ui.box(
-                        {
-                            key: "dspet-hit-" + pet.id + "-" + index,
-                            pin: { left: rect.left, top: rect.top },
-                            w: rect.w,
-                            h: rect.h,
-                            cursor,
-                            onPress,
-                            onDrag,
-                            onHover,
-                        },
-                        []
-                    )
-                );
-            });
-        } else {
+        children.push(ui.box({ key: "dspet-clip-box-" + pet.id, w: "full", h: "full" }, [media]));
+        const rects = petHitRects(
+            pet,
+            hitAnim,
+            env.catalog && env.catalog.animations ? env.catalog.animations : null
+        );
+        rects.forEach((rect, index) => {
             children.push(
-                ui.box({ key: "dspet-hit-" + pet.id, w: "full", h: "full", cursor, onPress, onDrag, onHover }, [media])
+                ui.box(
+                    {
+                        key: "dspet-hit-" + pet.id + "-" + index,
+                        pin: { left: rect.left, top: rect.top },
+                        w: rect.w,
+                        h: rect.h,
+                        cursor,
+                        onPress,
+                        onDrag,
+                        onHover,
+                    },
+                    []
+                )
             );
-        }
+        });
         return ui.frame(
             {
                 key: "dspet-pet-" + pet.id,

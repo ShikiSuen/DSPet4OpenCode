@@ -61,6 +61,8 @@
   "menu.settings": "DSPet 设置…",
   "menu.back": "返回",
   "menu.showWindow": "打开 OpenCode 窗口",
+  "menu.desktopPet.on": "改用独立桌面宠物窗口",
+  "menu.desktopPet.off": "显示在 OpenCode 窗口内",
 
   "toast.hidden.title": "{{name}} 躲起来了",
   "toast.hidden.body": "可以从标题栏图标、DSPet：显示或隐藏宠物命令，或下方按钮把宠物叫回来。",

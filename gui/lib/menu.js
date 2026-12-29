@@ -32,6 +32,8 @@ function createMenu(env) {
         const pet = state && state.pets ? state.pets.find((p) => p.id === petId) : null;
         const name = pet ? pet.name : state && state.config ? state.config.name : "DSPet";
         const sleeping = !!(pet && pet.sleeping);
+        const desktopPet = !!(state && state.config && state.config.desktopPet);
+        const canDesktop = typeof env.desktopSupported !== "function" || env.desktopSupported();
         const pools = catalog.pools || {};
         const children = [];
         const basics = []
@@ -82,6 +84,13 @@ function createMenu(env) {
             icon: sleeping ? "refresh" : "clock",
         });
         children.push({ id: "home", title: t("menu.home"), icon: "reset" });
+        if (canDesktop) {
+            children.push({
+                id: "toggle-desktop-pet",
+                title: desktopPet ? t("menu.desktopPet.off") : t("menu.desktopPet.on"),
+                icon: "monitor",
+            });
+        }
         children.push({ id: "hide", title: t("menu.hide"), icon: "outline-eye-slash" });
         children.push({ kind: "separator" });
         children.push({ id: "settings", title: t("menu.settings"), icon: "settings-gear" });

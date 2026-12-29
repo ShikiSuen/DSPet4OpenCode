@@ -179,6 +179,7 @@ module.exports = plugin.defineWindow((ctx) => {
             menu.open(petId, x, y);
         },
         desktopWindowMode: () => desktopWindowActive(),
+        desktopSupported: () => desktopSupported(),
         desktopPetLocal: () => (desktopLocal ? { x: desktopLocal.x, y: desktopLocal.y } : null),
         desktopPetRotate: () =>
             desktopDragging && desktopDragSim && Number.isFinite(desktopDragSim.rotate)
@@ -958,6 +959,9 @@ module.exports = plugin.defineWindow((ctx) => {
             env.action("wake", petId);
         } else if (id === "home") {
             env.action("reset_position", petId);
+        } else if (id === "toggle-desktop-pet") {
+            const enabled = !!(state.config && state.config.desktopPet);
+            applyConfig({ desktopPet: !enabled });
         } else if (id === "hide") {
             env.action("hide", petId);
             const name = (state.config && state.config.name) || "DSPet";
