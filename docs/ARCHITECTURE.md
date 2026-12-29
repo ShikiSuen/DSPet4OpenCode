@@ -106,7 +106,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - 每個 session 各自保存 `sig` 去重；`Sessions.Changed` 更新標題／狀態，第一次 snapshot 或 `workSync` 由關轉開時以 `Sessions.List({server:"*"})` 同步所有忙碌 session。`Server.OnEvent` 的每個訂閱都保留 connection handle，`ensureServerEventSubscriptions()` 在 snapshot、`Sessions.Changed`、`App.VisibilityChanged` 與 `Windows.Changed` 時檢查 `Connected` 並重新訂閱；同一時間以 `Sessions.Changed` 與每 4 秒（實際有 snapshot 時）的 `syncAllSessions(false)` 對照 `Sessions.List` 的 `busy`／`status`，作為 singleton 模式漏接 session 事件時的後備，避免寵物卡在 idle（或漏接結束事件而卡在 working）。
 - Rust 的 `WorkState` 以 `HashMap<sessionId, SessionWork>` 維護各 session 狀態：`reasoning` 只在 `thinking`、`command` 只在 `working`、`question` 只在 `waiting` 生效。`sync_work_from_sessions()` 依優先序（waiting > working > organizing > thinking；沒有進行中時取最新終止 row）決定整體動畫狀態與 `work.status`；`work_rows()` 取最新 4 個 session 作為 `work.rows`，`busyCount` 為進行中 session 總數；`success`／`error` row 10 秒後自動清除。
 - `waiting` row 的 kind 為 `decision`，`overlay.js` 以半透明橙底（`#ff8c00bf`）、白字顯示；`form.created` 取各欄位 `description`（沒有則 `title`）串接，`permission.asked` 取 `message` 或 `action`＋`resources`，皆摺疊空白並截取前 100 字。
-- 同一整體狀態下只更新氣泡文字，不重播工作動畫；氣泡內容由 `work.rows` 畫成單一 VStack（粗體 session title、小字級 reason／command／question 正文、最多 4 row、`busyCount > 4` 時加 footer），外框與尖角尾巴只有一組。
+- 同一整體狀態下只更新氣泡文字，不重播工作動畫；氣泡內容由 `work.rows` 畫成單一 VStack（粗體 session title、小字級 reason／command／question 正文、最多 4 row、`busyCount > 4` 時加 footer），外框與尖角尾巴只有一組。`overlay.js` 的 `bubbleNode` 對 singleton 與 non-singleton overlay 都先呼叫 `workVstackNode`（同一份多 session 實作）；差異只在 non-singleton 有氣泡陰影、singleton 以動態 aux window 尺寸容納整組 VStack；有 companions 時每隻同伴也會各自顯示同一份 VStack。
 - 設定 `workSync=false`：GUI 清掉各 session 狀態；Rust `apply_config` 也會把進行中的工作狀態清除並讓寵物回待機。
 
 ## 4. 聊天與 AI
