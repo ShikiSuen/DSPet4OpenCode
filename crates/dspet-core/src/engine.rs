@@ -1483,7 +1483,7 @@ impl Engine {
         let (cx, cy) = self.clamp_xy(self.pets[idx].x, self.pets[idx].y, w, h);
         self.pets[idx].x = cx;
         self.pets[idx].y = cy;
-        if cancelled || speed < 120.0 {
+        if cancelled || !self.config.allow_throw || speed < 120.0 {
             self.pets[idx].rotate = 0.0;
             self.after_rest(idx, now, true);
             return;
@@ -3546,6 +3546,7 @@ mod tests {
         let mut engine = test_engine();
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
+        engine.config.allow_throw = true;
         let start = now + 20_000;
         engine.tick(start);
         let _ = engine.take_outgoing();
@@ -3696,6 +3697,7 @@ mod tests {
         let mut engine = test_engine();
         let now = 1_700_000_000_000;
         hello(&mut engine, now);
+        engine.config.allow_throw = true;
         let t = now + 20_000;
         engine.tick(t);
         let _ = engine.take_outgoing();
@@ -3725,6 +3727,53 @@ mod tests {
         let snap = engine.snapshot();
         assert_eq!(snap.pets[0].behavior, "thrown");
         assert!(snap.pets[0].rotate < 0.0, "flight tilt follows explicit vx");
+    }
+
+    #[test]
+    fn drag_up_with_throw_disabled_drops_without_flying() {
+        let mut engine = test_engine();
+        let now = 1_700_000_000_000;
+        hello(&mut engine, now);
+        let t = now + 20_000;
+        engine.tick(t);
+        let _ = engine.take_outgoing();
+        let x0 = engine.snapshot().pets[0].x;
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragDown { dx: 0.0, dy: 0.0 },
+            },
+            t,
+        );
+        engine.tick(t);
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragMove { dx: 120.0, dy: 0.0 },
+            },
+            t + 70,
+        );
+        engine.tick(t + 70 + 150);
+        engine.handle_command(
+            Command::Pointer {
+                pet_id: Some("main".into()),
+                event: PointerCommand::DragUp {
+                    dx: 120.0,
+                    dy: 0.0,
+                    cancelled: Some(false),
+                    snap: Some(true),
+                    vx: Some(-900.0),
+                    vy: Some(0.0),
+                },
+            },
+            t + 230,
+        );
+        engine.tick(t + 230);
+        let snap = engine.snapshot();
+        assert_ne!(snap.pets[0].behavior, "thrown");
+        assert_eq!(snap.pets[0].behavior, "idle");
+        assert_eq!(snap.pets[0].rotate, 0.0);
+        assert!(snap.pets[0].x < x0 + 119.0 && snap.pets[0].x >= x0);
     }
 
     #[test]
@@ -4647,6 +4696,7 @@ mod tests {
             e.tick(t);
             e.take_outgoing();
             let mut cfg = e.config().clone();
+            cfg.allow_throw = true;
             cfg.throw_power = power;
             cfg.corner = Corner::TopLeft;
             cfg.margin_x = 400.0;

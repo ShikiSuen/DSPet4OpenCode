@@ -193,6 +193,8 @@
   "settings.showName.description": "滑鼠停在寵物上時顯示小名牌。",
   "settings.rigidDrag.title": "硬拖曳",
   "settings.rigidDrag.description": "拖曳時立即貼齊游標，不使用彈簧跟隨。",
+  "settings.allowThrow.title": "允許拋擲",
+  "settings.allowThrow.description": "快速拖曳後放開時，把寵物甩出去並模擬物理飛行。預設關閉；關閉時放開只會把寵物放在原地。",
   "settings.flightTilt.title": "飛行傾斜",
   "settings.flightTilt.description": "被丟出去時身體跟著飛行方向傾斜。",
   "settings.petShadow.title": "寵物陰影",

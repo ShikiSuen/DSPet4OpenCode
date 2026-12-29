@@ -208,6 +208,7 @@ function createSettings(env) {
         appearanceRows.push(
             switchRow("dspet-show-name", "settings.showName.title", "settings.showName.description", "showNameOnHover"),
             switchRow("dspet-rigid-drag", "settings.rigidDrag.title", "settings.rigidDrag.description", "rigidDrag"),
+            switchRow("dspet-allow-throw", "settings.allowThrow.title", "settings.allowThrow.description", "allowThrow"),
             switchRow("dspet-flight-tilt", "settings.flightTilt.title", "settings.flightTilt.description", "flightTilt"),
             ui.settingsRow(
                 { id: "dspet-pet-shadow", title: t("settings.petShadow.title"), description: t("settings.petShadow.description") },

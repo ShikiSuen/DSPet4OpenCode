@@ -101,6 +101,8 @@ pub struct Config {
     /// macOS MOV path; WebP assets are already authored with 2× timing and are
     /// unaffected.
     pub macos_mov_2x: bool,
+    /// Let a fast drag release throw the pet with physics. Off by default.
+    pub allow_throw: bool,
     /// Scale applied to throw velocity (0.4..=2.0).
     pub throw_power: f64,
     /// Use a stiff, immediate drag follow instead of a spring.
@@ -155,6 +157,7 @@ impl Default for Config {
             show_name_on_hover: true,
             macos_webp: default_macos_webp(),
             macos_mov_2x: true,
+            allow_throw: false,
             throw_power: 1.0,
             rigid_drag: false,
             flight_tilt: true,
@@ -254,7 +257,19 @@ mod tests {
         assert!(!c.sanitize());
         assert_eq!(c.corner, Corner::TopRight);
         assert!(!c.auto_roam);
+        assert!(!c.allow_throw);
         assert!(c.visible);
+    }
+
+    #[test]
+    fn throw_defaults_off_and_can_be_enabled() {
+        let legacy: Config = serde_json::from_str(r#"{"name":"Legacy"}"#).unwrap();
+        assert!(!legacy.allow_throw);
+        let mut c = Config::default();
+        c.apply_patch(&serde_json::json!({"allowThrow": true}));
+        assert!(c.allow_throw);
+        c.apply_patch(&serde_json::json!({"allowThrow": false}));
+        assert!(!c.allow_throw);
     }
 
     #[test]

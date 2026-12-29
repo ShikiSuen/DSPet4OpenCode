@@ -193,6 +193,8 @@
   "settings.showName.description": "Show a little name tag while the pointer is over the pet.",
   "settings.rigidDrag.title": "Rigid drag",
   "settings.rigidDrag.description": "Follow the pointer immediately instead of springing after it.",
+  "settings.allowThrow.title": "Allow throwing",
+  "settings.allowThrow.description": "Let a fast drag release throw the pet with physics. Off by default; when off, releasing a drag drops the pet where it is.",
   "settings.flightTilt.title": "Tilt in flight",
   "settings.flightTilt.description": "Lean into a throw while flying through the window.",
   "settings.petShadow.title": "Pet shadow",

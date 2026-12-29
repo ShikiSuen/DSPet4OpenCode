@@ -68,7 +68,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - `Acting { after }`：播放一次性動畫（點擊、分類動作、碎碎念、工作成功／錯誤、醒來…）。`after = Idle` 回到待機；`Resume` 在結束時呼叫 `resume_after_transient`：若工作階段仍在進行就回到工作循環，否則待機。這讓「工作時被點一下」在回應後自動回到工作動畫。
 - `Moving`：在动画 lead／tail 秒內原地不動，中間以 smoothstep 移動到目標；依實際 size／462 縮放距離。
 - `Dragging`：以 `SPRING_K = 300`、`SPRING_C = 28` 的過阻尼彈簧追指標目標（最多 4 個子步，每步 ≤20 ms），或 `rigidDrag`／`reducedMotion` 時直接貼齊；同時保留最近 240 ms 的指標樣本供甩出速度計算。
-- `Thrown`：重力 1600 px/s²、牆面／天花板／地板反彈係數 0.55、地面摩擦 3.2/s；牆面／地板撞擊速度超過門檻且不在冷卻時播放 `collisions` 撞擊動畫，動畫結束後接回拖曳懸空動畫；落地且水平速度 <20 px/s 即 `after_rest`（正規化位置、存檔拖放位置、回到工作或待機）。`flightTilt` 依水平速度傾斜 ±18°。
+- `Thrown`：僅在 `allowThrow` 開啟時可進入（預設關閉）。重力 1600 px/s²、牆面／天花板／地板反彈係數 0.55、地面摩擦 3.2/s；牆面／地板撞擊速度超過門檻且不在冷卻時播放 `collisions` 撞擊動畫，動畫結束後接回拖曳懸空動畫；落地且水平速度 <20 px/s 即 `after_rest`（正規化位置、存檔拖放位置、回到工作或待機）。`flightTilt` 依水平速度傾斜 ±18°。
 - `SleepStart → SleepLoop → SleepWake`：入睡／循環／醒來三段；`SleepLoop` 定時說夢話、拒絕所有互動（點擊、拖曳、說話、聊天、工作事件皆不打扰）。`SleepWake` 結束後回到工作或待機。
 - `Working`：循環播放六檔工作動畫之一（thinking／working／organizing／waiting／success／error 的前四檔；後兩檔是一次性 `Acting`），頭頂 persistent 狀態氣泡；工作階段 180 秒沒有更新會自動回到待機。
 
@@ -82,7 +82,7 @@ OpenCode Desktop 的 GUI 插件（contract 1.22／1.23）是 JavaScript／TypeSc
 - 與上次點擊間隔 ≤380 ms → 視為雙擊，發出 `effect: open_chat`，不播點擊回應。
 - 否則播放隨機 `clicks` 動畫、顯示隨機台詞（3.6 秒）、`after = Resume`。
 
-`DragDown` 時記錄 `origin` 與目標；`DragMove` 以累積位移 `dx,dy` 更新目標（夾在視窗邊界內）；`DragUp` 呼叫 `on_drag_move` 後以最近 160 ms 樣本計算指標速度（位移 <12 ms 視為 0），上限 `2600 * throwPower` px/s，速度低於 120 px/s 或取消時直接放下。
+`DragDown` 時記錄 `origin` 與目標；`DragMove` 以累積位移 `dx,dy` 更新目標（夾在視窗邊界內）；`DragUp` 呼叫 `on_drag_move` 後以最近 160 ms 樣本計算指標速度（位移 <12 ms 視為 0），上限 `2600 * throwPower` px/s，速度低於 120 px/s、取消、或 `allowThrow` 關閉時直接放下（不進入 `Thrown`，位置停在放開處）。
 
 ### 工作狀態同步（GUI 端）
 

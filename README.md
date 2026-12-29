@@ -20,7 +20,7 @@ DSPet 把 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 的 `whale-maid`（
   - 拖曳 → 彈簧跟手（可切硬拖曳）；放開依指標速度甩出，重力、牆面／地板反彈、地面摩擦、撞擊動畫、飛行傾斜，最後自動回穩。
   - 右鍵 → OpenCode 原生選單：聊天、碎碎念、分類動畫子選單（全部 115 段可點播）、待辦、筆記、睡覺／起床、回到角落、隱藏、設定。
   - 懸停 → 顯示名字與狀態小名牌。
-- **可調外觀與行為**：大小 160–640、四個角落、多開同伴 0–3 隻、自主漫遊、隨機動作、點擊回應、氣泡、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
+- **可調外觀與行為**：大小 160–640、四個角落、多開同伴 0–3 隻、自主漫遊、隨機動作、點擊回應、氣泡、拋擲（預設關閉）、拋擲力度、飛行傾斜、減少動態效果、自訂名字與人設。
 - **跟隨 OpenCode 工作狀態**：監聽所有工作階段的 `session.execution.*`、`session.tool.*`、`session.reasoning.*`、`permission.*`、`form.*` 事件，彙整成多 session 狀態；只要任一 session 仍在思考／工作／等待，鯨魚就維持忙碌。狀態氣泡是單一 VStack：每個 row 以粗體顯示 session title，下方以較小字級顯示該 session 的 reasoning 前綴、shell 命令前綴或等待決策的問題前綴，最多顯示最新 4 個 session；超過 4 個進行中 session 時底部顯示總計執行數量。等待權限或回答問題時以半透明橙底白字提示並催促主人盡快決定；成功與錯誤只播一次、氣泡 10 秒後收起。
 - **AI 聊天（透過目前 OpenCode 伺服器）**：雙擊寵物開啟聊天窗；AI 回覆使用目前作用中的 OpenCode 模型，每次請求建立一個隱藏暫存 session、完成後立即刪除，不留下垃圾 session，也不讓上下文無限膨脹。連不上或失敗時自動退回內建台詞，聊天記錄仍完整保存。
 - **AI 碎碎念（可選，預設關閉）**：用模型產生自動碎碎念；預設使用內建台詞以免花 token。
@@ -163,9 +163,10 @@ scripts/uninstall.sh --purge                             # 連同 plugin-data/ds
 | `reducedMotion` | `false` | 減少動態效果（跟隨系統或手動開啟；開啟時不漫遊、不飛行傾斜、拖曳立即跟手） |
 | `language` | `auto` | `auto`／`en`／`zh-Hant`／`zh-Hans` |
 | `showNameOnHover` | `true` | 懸停顯示名字 |
-| `throwPower` | `1.0` | 拋擲力度（0.4–2.0） |
+| `allowThrow` | `false` | 允許拋擲（拖曳放開時是否甩出並模擬物理飛行；關閉時直接放下） |
+| `throwPower` | `1.0` | 拋擲力度（0.4–2.0；僅在 `allowThrow` 開啟時生效） |
 | `rigidDrag` | `false` | 硬拖曳（不使用彈簧） |
-| `flightTilt` | `true` | 飛行傾斜 |
+| `flightTilt` | `true` | 飛行傾斜（僅在 `allowThrow` 開啟時生效） |
 | `petShadow` | `blob` | 視窗內（非 singleton）寵物陰影：`blob` 為腳下團影（d116001 樣式）、`drop` 為 alpha 剪影投影（正常顯示取決於 OpenCode 官方是否修復 issue `anomalyco/opencode#76947`；修復前可能不會顯示寵物陰影）、`none` 為無陰影；不影響訊息氣泡陰影 |
 
 `opencode.json` 的插件 `options` 也可覆寫上述欄位（例如 `{ "binary": "...", "size": 360, "aiWhisper": false }`），第一次啟動時合併進設定。

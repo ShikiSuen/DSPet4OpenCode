@@ -55,7 +55,7 @@ GUI 以 `ProcessSpec.stdin` 送入第一行 `hello`（並保持 stdin 開啟）�
 
 - `dx`／`dy` 是**自按下以來的累積指標位移**（Rune `onDrag` 的 `dx`,`dy`，相對按下點）。`drag_up` 會再套用最後位置後依最近 160 ms 樣本算速度；可選 `snap: true` 會先把寵物放到最後目標位置再判斷釋放，桌面 singleton 用它把 JS 模擬的拖曳位置同步回引擎；可選 `vx`／`vy`（logical points／秒）可覆寫樣本速度（桌面拖曳在 JS 端模擬彈簧與速度，拖曳期間不送 `drag_move`）。
 - `click`：雙擊判定（380 ms 內）→ `effect: open_chat`；否則播放點擊回應。
-- `drag_*`：睡眠中會被拒絕；正常時進入 `Dragging`（播放拖曳動畫）→ 釋放後可能 `Thrown`。
+- `drag_*`：睡眠中會被拒絕；正常時進入 `Dragging`（播放拖曳動畫）→ 放開時只有 `allowThrow` 開啟且速度足夠才會進入 `Thrown`，否則直接放下。
 - `hover`／`context` 目前只為協定完整性，引擎不動作（滑鼠懸停與右鍵選單由 GUI 直接處理）。
 
 ### 工作狀態
@@ -165,7 +165,7 @@ GUI 收到 `open_chat` 開啟聊天窗。
         "bubble": {"id": 4, "kind": "status", "text": "努力工作中…", "persistent": true}
       }
     ],
-    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": false, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
+    "config": { "visible": true, "desktopPet": false, "name": "小鯨", "size": 300, "corner": "top-right", "marginX": 28, "marginY": 180, "companions": 0, "autoRoam": false, "randomActions": true, "clickReactions": true, "workSync": true, "whisperEnabled": true, "whisperIntervalMin": 4, "aiChat": true, "aiWhisper": false, "chatMemoryRounds": 8, "remindersEnabled": true, "sleepTalk": true, "bubbles": true, "reducedMotion": false, "language": "auto", "showNameOnHover": true, "macosWebp": true, "macosMov2x": true, "allowThrow": false, "throwPower": 1.0, "rigidDrag": false, "flightTilt": true, "petShadow": "blob", "persona": "" },
     "todos": [
       { "id": "t-...", "text": "買牛奶", "done": false, "createdAt": 1798398000000, "dueAt": 1798400000000, "completedAt": null, "lastRemindedAt": null }
     ],
