@@ -126,7 +126,9 @@ function bubbleColor(kind) {
 }
 
 function bubbleTextColor(kind) {
-    return kind === "decision" ? "#ffffffff" : "text-strong";
+    // Decision bubbles use the same theme-aware text color as standard bubbles; the orange
+    // tint is laid over the standard bubble surface below.
+    return "text-strong";
 }
 
 function bubbleFill(kind) {
@@ -137,9 +139,16 @@ function bubbleBorder(kind) {
     return kind === "decision" ? "#ffb24dcc" : "border-base";
 }
 
+function bubbleDecisionUnderlay(kind) {
+    // A decision bubble keeps its translucent orange tint, but sits on the same theme-aware
+    // surface as an ordinary bubble so it reads correctly in both light and dark modes.
+    return kind === "decision" ? "surface-2" : null;
+}
+
 function bubbleTailNode(ui, bubble, bubbleW, bubbleH, left, top, pet) {
     const fill = bubbleFill(bubble.kind);
     const border = bubbleBorder(bubble.kind);
+    const underlay = bubbleDecisionUnderlay(bubble.kind);
     const petCenterX = pet.x + pet.w / 2;
     const petCenterY = pet.y + pet.h / 2;
     const bubbleRight = left + bubbleW;
@@ -205,16 +214,21 @@ function bubbleTailNode(ui, bubble, bubbleW, bubbleH, left, top, pet) {
         polygon = [[1, center - halfBase], [1, center + halfBase], [12, center]];
         outline = [[2, lo], [12, center], [2, hi]];
     }
+    const shapes = [];
+    if (underlay) {
+        shapes.push({ kind: "polygon", points: polygon, fill: underlay });
+    }
+    shapes.push(
+        { kind: "polygon", points: polygon, fill },
+        { kind: "polyline", points: outline, color: border, width: 1, cap: "round", join: "round" }
+    );
     return ui.canvas({
         key: "bubble-tail",
         pin,
         w,
         h,
         viewBox: [w, h],
-        shapes: [
-            { kind: "polygon", points: polygon, fill },
-            { kind: "polyline", points: outline, color: border, width: 1, cap: "round", join: "round" },
-        ],
+        shapes,
     });
 }
 
@@ -723,8 +737,9 @@ function createOverlay(env) {
         const kind = rows.some((row) => row.kind === "decision") ? "decision" : "status";
         const fill = bubbleFill(kind);
         const border = bubbleBorder(kind);
+        const underlay = bubbleDecisionUnderlay(kind);
         const titleColor = bubbleTextColor(kind);
-        const bodyColor = kind === "decision" ? "#fffffff2" : "text-base";
+        const bodyColor = "text-base";
         const sepColor = kind === "decision" ? "#ffffff33" : "border-weak";
         const children = [];
         measured.forEach((item, index) => {
@@ -787,7 +802,7 @@ function createOverlay(env) {
                     size: 11,
                     lineHeight: footerH,
                     weight: "semibold",
-                    color: kind === "decision" ? "#ffffffff" : "text-weak",
+                    color: "text-weak",
                     w: innerW,
                     noWrap: true,
                     truncate: true,
@@ -811,6 +826,20 @@ function createOverlay(env) {
             },
             [ui.col({ key: "work-vstack", w: "full", h: "full", gap: rowGap }, children)]
         );
+        const layers = [];
+        if (underlay) {
+            layers.push(
+                ui.box({
+                    key: "bubble-underlay",
+                    pin: { left: 0, top: 0 },
+                    w: bubbleW,
+                    h: bubbleH,
+                    fill: underlay,
+                    radius: 12,
+                })
+            );
+        }
+        layers.push(body, tail);
         return ui.box(
             {
                 key: "dspet-bubble-" + pet.id + "-" + bubble.id,
@@ -818,7 +847,7 @@ function createOverlay(env) {
                 w: bubbleW,
                 h: bubbleH,
             },
-            [body, tail]
+            layers
         );
     }
 
@@ -901,6 +930,21 @@ function createOverlay(env) {
                 ]),
             ]
         );
+        const layers = [];
+        const underlay = bubbleDecisionUnderlay(bubble.kind);
+        if (underlay) {
+            layers.push(
+                ui.box({
+                    key: "bubble-underlay",
+                    pin: { left: 0, top: 0 },
+                    w: bubbleW,
+                    h: bubbleH,
+                    fill: underlay,
+                    radius: 12,
+                })
+            );
+        }
+        layers.push(body, tail);
         return ui.box(
             {
                 key: "dspet-bubble-" + pet.id + "-" + bubble.id,
@@ -908,7 +952,7 @@ function createOverlay(env) {
                 w: bubbleW,
                 h: bubbleH,
             },
-            [body, tail]
+            layers
         );
     }
 
